@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Backtests - Kalshi Dashboard</title>
+  <meta name="description" content="Detailed backtest results with entry/exit charts and trade analysis">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/components.css">
+
+  <!-- Alpine.js -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+  <!-- Lightweight Charts -->
+  <script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <div class="nav-brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 3v18h18"/>
+            <path d="M18 17V9"/>
+            <path d="M13 17V5"/>
+            <path d="M8 17v-3"/>
+          </svg>
+        </div>
+        <span>Kalshi Dashboard</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="index.html" class="nav-link">Overview</a>
+        <a href="strategies.html" class="nav-link">Strategies</a>
+        <a href="markets.html" class="nav-link">Markets</a>
+        <a href="backtests.html" class="nav-link active">Backtests</a>
+        <a href="comparison.html" class="nav-link">Comparison</a>
+      </div>
+
+      <div class="nav-actions">
+        <button class="theme-toggle" @click="$store.app.toggleTheme()" aria-label="Toggle theme">
+          <div class="theme-toggle-thumb">
+            <svg x-show="$store.app.theme === 'light'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="5"/>
+              <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+            </svg>
+            <svg x-show="$store.app.theme === 'dark'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </div>
+        </button>
+
+        <button class="nav-menu-btn" @click="$store.app.toggleMobileMenu()">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12h18M3 6h18M3 18h18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Mobile Navigation -->
+  <div class="mobile-nav" :class="{ 'open': $store.app.mobileMenuOpen }" @click.self="$store.app.closeMobileMenu()">
+    <div class="mobile-nav-panel">
+      <button class="btn btn-ghost btn-icon" @click="$store.app.closeMobileMenu()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+      <div class="mobile-nav-links">
+        <a href="index.html" class="mobile-nav-link">Overview</a>
+        <a href="strategies.html" class="mobile-nav-link">Strategies</a>
+        <a href="markets.html" class="mobile-nav-link">Markets</a>
+        <a href="backtests.html" class="mobile-nav-link active">Backtests</a>
+        <a href="comparison.html" class="mobile-nav-link">Comparison</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main x-data="backtests" x-init="init()">
+    <!-- Page Header -->
+    <section class="container py-8">
+      <h1 class="text-3xl font-bold mb-2 animate-fade-in-up">Backtest Results</h1>
+      <p class="text-secondary animate-fade-in-up stagger-1">
+        Analyze historical performance with detailed charts and trade-by-trade breakdown.
+      </p>
+    </section>
+
+    <!-- Metrics Dashboard -->
+    <section class="container mb-8">
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <div class="kpi-card stagger-item">
+          <div class="kpi-label">Total Return</div>
+          <div class="kpi-value font-mono text-success" x-text="'+' + (metrics.totalReturn || 0).toFixed(1) + '%'"></div>
+        </div>
+        <div class="kpi-card stagger-item">
+          <div class="kpi-label">Win Rate</div>
+          <div class="kpi-value font-mono" x-text="(metrics.winRate || 0).toFixed(1) + '%'"></div>
+        </div>
+        <div class="kpi-card stagger-item">
+          <div class="kpi-label">Total Trades</div>
+          <div class="kpi-value font-mono" x-text="metrics.totalTrades || 0"></div>
+        </div>
+        <div class="kpi-card stagger-item">
+          <div class="kpi-label">Profit Factor</div>
+          <div class="kpi-value font-mono" x-text="(metrics.profitFactor || 0).toFixed(2)"></div>
+        </div>
+        <div class="kpi-card stagger-item">
+          <div class="kpi-label">Sharpe Ratio</div>
+          <div class="kpi-value font-mono" x-text="(metrics.sharpeRatio || 0).toFixed(2)"></div>
+        </div>
+        <div class="kpi-card stagger-item">
+          <div class="kpi-label">Max Drawdown</div>
+          <div class="kpi-value font-mono text-danger" x-text="(metrics.maxDrawdown || 0).toFixed(1) + '%'"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Candlestick Chart -->
+    <section class="container mb-8">
+      <div class="card animate-fade-in-up stagger-2">
+        <div class="card-header flex justify-between items-center">
+          <h2 class="text-xl font-semibold">Price Action with Trade Markers</h2>
+          <div class="flex gap-4 text-sm">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full" style="background: var(--emerald-500);"></span>
+              <span class="text-muted">Entry</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full" style="background: var(--rose-500);"></span>
+              <span class="text-muted">Exit (Loss)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full" style="background: var(--emerald-400);"></span>
+              <span class="text-muted">Exit (Profit)</span>
+            </div>
+          </div>
+        </div>
+        <div class="card-body p-0">
+          <div id="candlestick-chart" style="height: 400px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Equity Curve -->
+    <section class="container mb-8">
+      <div class="card animate-fade-in-up stagger-3">
+        <div class="card-header flex justify-between items-center">
+          <h2 class="text-xl font-semibold">Equity Curve</h2>
+          <span class="badge badge-success">+$12,847.32</span>
+        </div>
+        <div class="card-body p-0">
+          <div id="equity-chart" style="height: 300px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trade Log & Exit Reasons -->
+    <section class="container mb-8">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Trade Log -->
+        <div class="lg:col-span-2">
+          <div class="card animate-fade-in-up stagger-4">
+            <div class="card-header flex justify-between items-center">
+              <h2 class="text-xl font-semibold">Trade Log</h2>
+              <span class="text-sm text-muted" x-text="trades.length + ' trades'"></span>
+            </div>
+            <div class="table-container" style="border: none; border-radius: 0; max-height: 400px; overflow-y: auto;">
+              <table class="table">
+                <thead style="position: sticky; top: 0; background: var(--bg-tertiary);">
+                  <tr>
+                    <th>Market</th>
+                    <th>Strategy</th>
+                    <th>Direction</th>
+                    <th class="text-right">Entry</th>
+                    <th class="text-right">Exit</th>
+                    <th class="text-right">P&L</th>
+                    <th>Reason</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="trade in trades" :key="trade.id">
+                    <tr class="table-row-highlight cursor-pointer"
+                        :class="{ 'selected': isSelected(trade.id) }"
+                        @click="selectTrade(trade.id)">
+                      <td>
+                        <div class="font-medium" x-text="trade.market"></div>
+                        <div class="text-xs text-muted" x-text="formatDate(trade.entryTime)"></div>
+                      </td>
+                      <td>
+                        <span class="badge badge-primary text-xs" x-text="trade.strategy"></span>
+                      </td>
+                      <td>
+                        <span class="badge"
+                              :class="trade.direction === 'long' ? 'badge-success' : 'badge-danger'"
+                              x-text="trade.direction.toUpperCase()"></span>
+                      </td>
+                      <td class="text-right font-mono" x-text="(trade.entryPrice * 100).toFixed(0) + '¢'"></td>
+                      <td class="text-right font-mono" x-text="(trade.exitPrice * 100).toFixed(0) + '¢'"></td>
+                      <td class="text-right font-mono"
+                          :class="trade.pnl >= 0 ? 'text-success' : 'text-danger'"
+                          x-text="(trade.pnl >= 0 ? '+$' : '-$') + Math.abs(trade.pnl).toFixed(2)"></td>
+                      <td>
+                        <span class="text-sm text-muted" x-text="trade.exitReason"></span>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exit Reasons Breakdown -->
+        <div class="card animate-fade-in-up stagger-5">
+          <div class="card-header">
+            <h2 class="text-xl font-semibold">Exit Reasons</h2>
+          </div>
+          <div class="card-body">
+            <div class="flex flex-col gap-4">
+              <template x-for="(reason, index) in exitReasons" :key="reason.reason">
+                <div class="stagger-item" :style="{ animationDelay: (index * 50) + 'ms' }">
+                  <div class="flex justify-between text-sm mb-1">
+                    <span x-text="reason.reason"></span>
+                    <span class="font-mono" x-text="reason.count + ' (' + reason.percentage + '%)'"></span>
+                  </div>
+                  <div class="progress">
+                    <div class="progress-bar"
+                         :class="['Take Profit', 'Target Reached'].includes(reason.reason) ? 'success' : 'warning'"
+                         :style="{ width: reason.percentage + '%' }"></div>
+                  </div>
+                </div>
+              </template>
+            </div>
+
+            <!-- Additional Metrics -->
+            <div class="mt-6 pt-4 border-t">
+              <h3 class="font-semibold mb-3">Performance Summary</h3>
+              <div class="flex flex-col gap-2 text-sm">
+                <div class="flex justify-between">
+                  <span class="text-muted">Avg Win</span>
+                  <span class="font-mono text-success" x-text="'+$' + (metrics.avgWin || 0).toFixed(2)"></span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-muted">Avg Loss</span>
+                  <span class="font-mono text-danger" x-text="'-$' + Math.abs(metrics.avgLoss || 0).toFixed(2)"></span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-muted">Largest Win</span>
+                  <span class="font-mono text-success" x-text="'+$' + (metrics.largestWin || 0).toFixed(2)"></span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-muted">Largest Loss</span>
+                  <span class="font-mono text-danger" x-text="'-$' + Math.abs(metrics.largestLoss || 0).toFixed(2)"></span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-muted">Avg Holding Period</span>
+                  <span class="font-mono" x-text="metrics.avgHoldingPeriod || '-'"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer container">
+      <div class="footer-content">
+        <div class="footer-text">
+          Kalshi Trading Dashboard &copy; 2025
+        </div>
+        <div class="last-updated">
+          <span class="last-updated-dot"></span>
+          <span>Last updated: <span x-text="$store.app.lastUpdated ? new Date($store.app.lastUpdated).toLocaleString() : 'Loading...'"></span></span>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Scripts -->
+  <script src="js/data-loader.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/animations.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

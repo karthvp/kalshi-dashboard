@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Comparison - Kalshi Dashboard</title>
+  <meta name="description" content="Compare all trading strategies side by side with performance rankings">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/components.css">
+
+  <!-- Alpine.js -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <div class="nav-brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 3v18h18"/>
+            <path d="M18 17V9"/>
+            <path d="M13 17V5"/>
+            <path d="M8 17v-3"/>
+          </svg>
+        </div>
+        <span>Kalshi Dashboard</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="index.html" class="nav-link">Overview</a>
+        <a href="strategies.html" class="nav-link">Strategies</a>
+        <a href="markets.html" class="nav-link">Markets</a>
+        <a href="backtests.html" class="nav-link">Backtests</a>
+        <a href="comparison.html" class="nav-link active">Comparison</a>
+      </div>
+
+      <div class="nav-actions">
+        <button class="theme-toggle" @click="$store.app.toggleTheme()" aria-label="Toggle theme">
+          <div class="theme-toggle-thumb">
+            <svg x-show="$store.app.theme === 'light'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="5"/>
+              <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+            </svg>
+            <svg x-show="$store.app.theme === 'dark'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </div>
+        </button>
+
+        <button class="nav-menu-btn" @click="$store.app.toggleMobileMenu()">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12h18M3 6h18M3 18h18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Mobile Navigation -->
+  <div class="mobile-nav" :class="{ 'open': $store.app.mobileMenuOpen }" @click.self="$store.app.closeMobileMenu()">
+    <div class="mobile-nav-panel">
+      <button class="btn btn-ghost btn-icon" @click="$store.app.closeMobileMenu()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+      <div class="mobile-nav-links">
+        <a href="index.html" class="mobile-nav-link">Overview</a>
+        <a href="strategies.html" class="mobile-nav-link">Strategies</a>
+        <a href="markets.html" class="mobile-nav-link">Markets</a>
+        <a href="backtests.html" class="mobile-nav-link">Backtests</a>
+        <a href="comparison.html" class="mobile-nav-link active">Comparison</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main x-data="comparison" x-init="init()">
+    <!-- Page Header -->
+    <section class="container py-8">
+      <h1 class="text-3xl font-bold mb-2 animate-fade-in-up">Strategy Comparison</h1>
+      <p class="text-secondary animate-fade-in-up stagger-1">
+        Compare all 10 trading strategies side by side to identify the best performers.
+      </p>
+    </section>
+
+    <!-- Podium -->
+    <section class="container mb-8">
+      <div class="card animate-fade-in-up stagger-2">
+        <div class="card-header">
+          <h2 class="text-xl font-semibold text-center">Top Performers</h2>
+        </div>
+        <div class="card-body">
+          <div class="podium" x-show="topThree.length >= 3">
+            <!-- Second Place -->
+            <div class="podium-place">
+              <div class="text-center mb-2">
+                <div class="text-4xl mb-1">🥈</div>
+                <div class="font-semibold" x-text="topThree[1]?.name || '-'"></div>
+              </div>
+              <div class="podium-stand">
+                <div class="podium-value text-success font-mono" x-text="'+' + (topThree[1]?.totalReturn || 0).toFixed(1) + '%'"></div>
+                <div class="text-sm text-muted mt-1">Return</div>
+              </div>
+            </div>
+
+            <!-- First Place -->
+            <div class="podium-place">
+              <div class="text-center mb-2">
+                <div class="text-5xl mb-1 animate-subtle-bounce">🥇</div>
+                <div class="font-bold text-lg" x-text="topThree[0]?.name || '-'"></div>
+              </div>
+              <div class="podium-stand">
+                <div class="podium-value text-success font-mono text-2xl" x-text="'+' + (topThree[0]?.totalReturn || 0).toFixed(1) + '%'"></div>
+                <div class="text-sm text-muted mt-1">Return</div>
+              </div>
+            </div>
+
+            <!-- Third Place -->
+            <div class="podium-place">
+              <div class="text-center mb-2">
+                <div class="text-4xl mb-1">🥉</div>
+                <div class="font-semibold" x-text="topThree[2]?.name || '-'"></div>
+              </div>
+              <div class="podium-stand">
+                <div class="podium-value text-success font-mono" x-text="'+' + (topThree[2]?.totalReturn || 0).toFixed(1) + '%'"></div>
+                <div class="text-sm text-muted mt-1">Return</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bar Chart -->
+    <section class="container mb-8">
+      <div class="card animate-fade-in-up stagger-3">
+        <div class="card-header">
+          <h2 class="text-xl font-semibold">Total Return by Strategy</h2>
+        </div>
+        <div class="card-body">
+          <div class="flex flex-col gap-4">
+            <template x-for="(strategy, index) in sortedStrategies" :key="strategy.id">
+              <div class="stagger-item" :style="{ animationDelay: (index * 50) + 'ms' }">
+                <div class="flex items-center gap-4">
+                  <div class="w-8 text-center font-mono text-muted" x-text="'#' + (index + 1)"></div>
+                  <div class="w-40 truncate font-medium" x-text="strategy.name"></div>
+                  <div class="flex-1">
+                    <div class="h-6 rounded-md overflow-hidden" style="background: var(--bg-tertiary);">
+                      <div class="h-full rounded-md animate-bar-grow"
+                           :class="strategy.totalReturn >= 0 ? 'gradient-success' : 'gradient-danger'"
+                           :style="{ width: getBarWidth(strategy.totalReturn, sortedStrategies[0]?.totalReturn || 1) + '%' }"></div>
+                    </div>
+                  </div>
+                  <div class="w-20 text-right font-mono font-semibold"
+                       :class="strategy.totalReturn >= 0 ? 'text-success' : 'text-danger'"
+                       x-text="(strategy.totalReturn >= 0 ? '+' : '') + strategy.totalReturn.toFixed(1) + '%'"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Comparison Table -->
+    <section class="container mb-8">
+      <div class="card animate-fade-in-up stagger-4">
+        <div class="card-header">
+          <h2 class="text-xl font-semibold">Detailed Comparison</h2>
+        </div>
+        <div class="table-container" style="border: none; border-radius: 0;">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th class="sortable" @click="toggleSort('name')">Strategy</th>
+                <th class="sortable text-right" @click="toggleSort('totalReturn')">
+                  Return
+                  <span class="sort-icon" :class="{ 'asc': sortBy === 'totalReturn' && sortDir === 'asc', 'desc': sortBy === 'totalReturn' && sortDir === 'desc' }">↓</span>
+                </th>
+                <th class="sortable text-right" @click="toggleSort('winRate')">Win Rate</th>
+                <th class="sortable text-right" @click="toggleSort('sharpeRatio')">Sharpe</th>
+                <th class="sortable text-right" @click="toggleSort('maxDrawdown')">Max DD</th>
+                <th class="sortable text-right" @click="toggleSort('totalTrades')">Trades</th>
+                <th class="sortable text-right" @click="toggleSort('profitFactor')">Profit Factor</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="(strategy, index) in sortedStrategies" :key="strategy.id">
+                <tr class="table-row-highlight">
+                  <td class="font-mono text-muted" x-text="index + 1"></td>
+                  <td>
+                    <div class="font-medium" x-text="strategy.name"></div>
+                  </td>
+                  <td class="text-right font-mono"
+                      :class="strategy.totalReturn >= 0 ? 'text-success' : 'text-danger'"
+                      x-text="(strategy.totalReturn >= 0 ? '+' : '') + strategy.totalReturn.toFixed(1) + '%'"></td>
+                  <td class="text-right font-mono"
+                      :class="strategy.winRate >= 50 ? 'text-success' : 'text-danger'"
+                      x-text="strategy.winRate.toFixed(1) + '%'"></td>
+                  <td class="text-right font-mono" x-text="strategy.sharpeRatio.toFixed(2)"></td>
+                  <td class="text-right font-mono text-danger" x-text="strategy.maxDrawdown.toFixed(1) + '%'"></td>
+                  <td class="text-right font-mono" x-text="strategy.totalTrades"></td>
+                  <td class="text-right font-mono"
+                      :class="strategy.profitFactor >= 1.5 ? 'text-success' : ''"
+                      x-text="strategy.profitFactor.toFixed(2)"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Key Insights -->
+    <section class="container mb-8">
+      <h2 class="text-2xl font-bold mb-6 animate-fade-in-up stagger-5">Key Insights</h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Highest Win Rate -->
+        <div class="card hover-lift stagger-item">
+          <div class="card-body">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="kpi-icon success">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                  <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+              </div>
+              <div>
+                <div class="text-sm text-muted">Highest Win Rate</div>
+                <div class="font-bold" x-text="sortedStrategies.reduce((a, b) => a.winRate > b.winRate ? a : b, {}).name || '-'"></div>
+              </div>
+            </div>
+            <div class="text-3xl font-mono font-bold text-success"
+                 x-text="Math.max(...sortedStrategies.map(s => s.winRate)).toFixed(1) + '%'"></div>
+          </div>
+        </div>
+
+        <!-- Best Sharpe Ratio -->
+        <div class="card hover-lift stagger-item">
+          <div class="card-body">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="kpi-icon primary">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 3v18h18"/>
+                  <path d="M18 17V9"/>
+                  <path d="M13 17V5"/>
+                  <path d="M8 17v-3"/>
+                </svg>
+              </div>
+              <div>
+                <div class="text-sm text-muted">Best Risk-Adjusted</div>
+                <div class="font-bold" x-text="sortedStrategies.reduce((a, b) => a.sharpeRatio > b.sharpeRatio ? a : b, {}).name || '-'"></div>
+              </div>
+            </div>
+            <div class="text-3xl font-mono font-bold"
+                 x-text="Math.max(...sortedStrategies.map(s => s.sharpeRatio)).toFixed(2) + ' Sharpe'"></div>
+          </div>
+        </div>
+
+        <!-- Lowest Drawdown -->
+        <div class="card hover-lift stagger-item">
+          <div class="card-body">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="kpi-icon warning">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+              </div>
+              <div>
+                <div class="text-sm text-muted">Lowest Risk</div>
+                <div class="font-bold" x-text="sortedStrategies.reduce((a, b) => Math.abs(a.maxDrawdown) < Math.abs(b.maxDrawdown) ? a : b, {}).name || '-'"></div>
+              </div>
+            </div>
+            <div class="text-3xl font-mono font-bold text-success"
+                 x-text="Math.min(...sortedStrategies.map(s => Math.abs(s.maxDrawdown))).toFixed(1) + '% Max DD'"></div>
+          </div>
+        </div>
+
+        <!-- Most Active -->
+        <div class="card hover-lift stagger-item">
+          <div class="card-body">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="kpi-icon info">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                </svg>
+              </div>
+              <div>
+                <div class="text-sm text-muted">Most Active</div>
+                <div class="font-bold" x-text="sortedStrategies.reduce((a, b) => a.totalTrades > b.totalTrades ? a : b, {}).name || '-'"></div>
+              </div>
+            </div>
+            <div class="text-3xl font-mono font-bold"
+                 x-text="Math.max(...sortedStrategies.map(s => s.totalTrades)) + ' trades'"></div>
+          </div>
+        </div>
+
+        <!-- Best Profit Factor -->
+        <div class="card hover-lift stagger-item">
+          <div class="card-body">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="kpi-icon success">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="12" y1="1" x2="12" y2="23"/>
+                  <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                </svg>
+              </div>
+              <div>
+                <div class="text-sm text-muted">Best Profit Factor</div>
+                <div class="font-bold" x-text="sortedStrategies.reduce((a, b) => a.profitFactor > b.profitFactor ? a : b, {}).name || '-'"></div>
+              </div>
+            </div>
+            <div class="text-3xl font-mono font-bold text-success"
+                 x-text="Math.max(...sortedStrategies.map(s => s.profitFactor)).toFixed(2) + 'x'"></div>
+          </div>
+        </div>
+
+        <!-- Recommendation -->
+        <div class="card hover-lift stagger-item gradient-border">
+          <div class="card-body">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="kpi-icon" style="background: linear-gradient(135deg, var(--primary-500), var(--purple-500)); color: white;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                </svg>
+              </div>
+              <div>
+                <div class="text-sm text-muted">Recommended</div>
+                <div class="font-bold gradient-text">Scalping Spread</div>
+              </div>
+            </div>
+            <p class="text-sm text-secondary">Best balance of high win rate, low drawdown, and consistent returns.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer container">
+      <div class="footer-content">
+        <div class="footer-text">
+          Kalshi Trading Dashboard &copy; 2025
+        </div>
+        <div class="last-updated">
+          <span class="last-updated-dot"></span>
+          <span>Last updated: <span x-text="$store.app.lastUpdated ? new Date($store.app.lastUpdated).toLocaleString() : 'Loading...'"></span></span>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Scripts -->
+  <script src="js/data-loader.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/animations.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

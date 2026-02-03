@@ -1,0 +1,31 @@
+{
+  "startingCapital": 50000,
+  "data": [
+    { "date": "2024-01-01", "equity": 50000, "drawdown": 0 },
+    { "date": "2024-01-15", "equity": 50450, "drawdown": 0 },
+    { "date": "2024-02-01", "equity": 51200, "drawdown": 0 },
+    { "date": "2024-02-15", "equity": 50800, "drawdown": -0.78 },
+    { "date": "2024-03-01", "equity": 52100, "drawdown": 0 },
+    { "date": "2024-03-15", "equity": 53400, "drawdown": 0 },
+    { "date": "2024-04-01", "equity": 52800, "drawdown": -1.12 },
+    { "date": "2024-04-15", "equity": 54200, "drawdown": 0 },
+    { "date": "2024-05-01", "equity": 55600, "drawdown": 0 },
+    { "date": "2024-05-15", "equity": 54900, "drawdown": -1.26 },
+    { "date": "2024-06-01", "equity": 56800, "drawdown": 0 },
+    { "date": "2024-06-15", "equity": 57500, "drawdown": 0 },
+    { "date": "2024-07-01", "equity": 58200, "drawdown": 0 },
+    { "date": "2024-07-15", "equity": 57100, "drawdown": -1.89 },
+    { "date": "2024-08-01", "equity": 58900, "drawdown": 0 },
+    { "date": "2024-08-15", "equity": 56200, "drawdown": -4.58 },
+    { "date": "2024-09-01", "equity": 54000, "drawdown": -8.34 },
+    { "date": "2024-09-15", "equity": 56500, "drawdown": -4.08 },
+    { "date": "2024-10-01", "equity": 58100, "drawdown": -1.36 },
+    { "date": "2024-10-15", "equity": 59200, "drawdown": 0 },
+    { "date": "2024-11-01", "equity": 60500, "drawdown": 0 },
+    { "date": "2024-11-15", "equity": 59800, "drawdown": -1.16 },
+    { "date": "2024-12-01", "equity": 61200, "drawdown": 0 },
+    { "date": "2024-12-15", "equity": 62100, "drawdown": 0 },
+    { "date": "2025-01-01", "equity": 61500, "drawdown": -0.97 },
+    { "date": "2025-01-15", "equity": 62847, "drawdown": 0 }
+  ]
+}

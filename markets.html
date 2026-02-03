@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Markets - Kalshi Dashboard</title>
+  <meta name="description" content="Active and upcoming Kalshi markets with strategy recommendations">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/components.css">
+
+  <!-- Alpine.js -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <div class="nav-brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 3v18h18"/>
+            <path d="M18 17V9"/>
+            <path d="M13 17V5"/>
+            <path d="M8 17v-3"/>
+          </svg>
+        </div>
+        <span>Kalshi Dashboard</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="index.html" class="nav-link">Overview</a>
+        <a href="strategies.html" class="nav-link">Strategies</a>
+        <a href="markets.html" class="nav-link active">Markets</a>
+        <a href="backtests.html" class="nav-link">Backtests</a>
+        <a href="comparison.html" class="nav-link">Comparison</a>
+      </div>
+
+      <div class="nav-actions">
+        <button class="theme-toggle" @click="$store.app.toggleTheme()" aria-label="Toggle theme">
+          <div class="theme-toggle-thumb">
+            <svg x-show="$store.app.theme === 'light'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="5"/>
+              <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+            </svg>
+            <svg x-show="$store.app.theme === 'dark'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </div>
+        </button>
+
+        <button class="nav-menu-btn" @click="$store.app.toggleMobileMenu()">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12h18M3 6h18M3 18h18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Mobile Navigation -->
+  <div class="mobile-nav" :class="{ 'open': $store.app.mobileMenuOpen }" @click.self="$store.app.closeMobileMenu()">
+    <div class="mobile-nav-panel">
+      <button class="btn btn-ghost btn-icon" @click="$store.app.closeMobileMenu()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+      <div class="mobile-nav-links">
+        <a href="index.html" class="mobile-nav-link">Overview</a>
+        <a href="strategies.html" class="mobile-nav-link">Strategies</a>
+        <a href="markets.html" class="mobile-nav-link active">Markets</a>
+        <a href="backtests.html" class="mobile-nav-link">Backtests</a>
+        <a href="comparison.html" class="mobile-nav-link">Comparison</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main x-data="markets" x-init="init()">
+    <!-- Page Header -->
+    <section class="container py-8">
+      <h1 class="text-3xl font-bold mb-2 animate-fade-in-up">Active Markets</h1>
+      <p class="text-secondary animate-fade-in-up stagger-1">
+        Browse active Kalshi markets filtered by time to expiration with strategy recommendations.
+      </p>
+    </section>
+
+    <!-- Time Bucket Tabs -->
+    <section class="container mb-6">
+      <div class="tabs animate-fade-in-up stagger-2" x-data="tabs('24h')">
+        <div class="tabs-indicator" :style="indicatorStyle"></div>
+        <button class="tab" :class="{ 'active': activeTab === '24h' }" data-tab="24h"
+                @click="setTab('24h'); $parent.setTab('24h')">
+          Next 24h
+        </button>
+        <button class="tab" :class="{ 'active': activeTab === '7d' }" data-tab="7d"
+                @click="setTab('7d'); $parent.setTab('7d')">
+          Next 7 days
+        </button>
+        <button class="tab" :class="{ 'active': activeTab === '30d' }" data-tab="30d"
+                @click="setTab('30d'); $parent.setTab('30d')">
+          Next 30 days
+        </button>
+        <button class="tab" :class="{ 'active': activeTab === 'all' }" data-tab="all"
+                @click="setTab('all'); $parent.setTab('all')">
+          All Markets
+        </button>
+      </div>
+    </section>
+
+    <!-- Markets Table -->
+    <section class="container mb-8">
+      <div class="table-container animate-fade-in-up stagger-3">
+        <table class="table">
+          <thead>
+            <tr>
+              <th class="sortable" @click="toggleSort('title')">
+                Market
+                <span class="sort-icon" :class="{ 'asc': sortBy === 'title' && sortDir === 'asc', 'desc': sortBy === 'title' && sortDir === 'desc' }">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M6 9l6 6 6-6"/>
+                  </svg>
+                </span>
+              </th>
+              <th>Category</th>
+              <th class="sortable text-center" @click="toggleSort('yesPrice')">
+                Yes Price
+                <span class="sort-icon">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M6 9l6 6 6-6"/>
+                  </svg>
+                </span>
+              </th>
+              <th class="sortable text-right" @click="toggleSort('volume')">
+                Volume
+                <span class="sort-icon">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M6 9l6 6 6-6"/>
+                  </svg>
+                </span>
+              </th>
+              <th class="text-center">Expires</th>
+              <th>Strategies</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="market in filteredMarkets" :key="market.id">
+              <tr class="table-row-highlight">
+                <td>
+                  <div class="font-medium" x-text="market.title"></div>
+                  <div class="text-xs text-muted font-mono" x-text="market.id"></div>
+                </td>
+                <td>
+                  <span class="badge badge-info" x-text="market.category"></span>
+                </td>
+                <td class="text-center">
+                  <div class="flex items-center justify-center gap-2">
+                    <div class="progress" style="width: 60px;">
+                      <div class="progress-bar primary" :style="{ width: (market.yesPrice * 100) + '%' }"></div>
+                    </div>
+                    <span class="font-mono text-sm" x-text="(market.yesPrice * 100).toFixed(0) + '¢'"></span>
+                  </div>
+                </td>
+                <td class="text-right font-mono" x-text="market.volume.toLocaleString()"></td>
+                <td class="text-center">
+                  <span class="badge"
+                        :class="'badge-' + getExpiryUrgency(market.expiresAt)"
+                        x-text="formatExpiry(market.expiresAt)"></span>
+                </td>
+                <td>
+                  <div class="flex flex-wrap gap-1">
+                    <template x-for="strategy in market.matchingStrategies.slice(0, 2)" :key="strategy">
+                      <span class="badge badge-primary text-xs" x-text="strategy"></span>
+                    </template>
+                    <span x-show="market.matchingStrategies.length > 2"
+                          class="badge badge-primary text-xs"
+                          x-text="'+' + (market.matchingStrategies.length - 2)"></span>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty State -->
+      <div x-show="filteredMarkets.length === 0 && loaded" class="empty-state">
+        <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        <h3 class="empty-state-title">No markets in this timeframe</h3>
+        <p class="empty-state-text">Try selecting a longer time period.</p>
+      </div>
+    </section>
+
+    <!-- Recommended Markets -->
+    <section class="container mb-8">
+      <h2 class="text-2xl font-bold mb-6 animate-fade-in-up">Recommended Markets</h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <template x-for="(market, index) in recommendedMarkets" :key="market.id">
+          <div class="card hover-lift stagger-item" :style="{ animationDelay: (index * 50) + 'ms' }">
+            <div class="card-body">
+              <!-- Header -->
+              <div class="flex justify-between items-start mb-3">
+                <span class="badge badge-info" x-text="market.category"></span>
+                <span class="badge"
+                      :class="market.signalStrength === 'strong' ? 'badge-success' : market.signalStrength === 'moderate' ? 'badge-warning' : 'badge-info'"
+                      x-text="market.signalStrength"></span>
+              </div>
+
+              <!-- Title -->
+              <h3 class="font-semibold mb-2" x-text="market.title"></h3>
+
+              <!-- Price Bar -->
+              <div class="mb-4">
+                <div class="flex justify-between text-sm mb-1">
+                  <span class="text-muted">Yes Price</span>
+                  <span class="font-mono font-semibold" x-text="(market.yesPrice * 100).toFixed(0) + '¢'"></span>
+                </div>
+                <div class="progress">
+                  <div class="progress-bar primary" :style="{ width: (market.yesPrice * 100) + '%' }"></div>
+                </div>
+              </div>
+
+              <!-- Strategy Recommendation -->
+              <div class="bg-secondary rounded-lg p-3 mb-4">
+                <div class="flex items-center gap-2 mb-2">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-primary">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                  </svg>
+                  <span class="text-sm font-semibold">Recommended Strategy</span>
+                </div>
+                <span class="badge badge-primary" x-text="market.recommendedStrategy"></span>
+              </div>
+
+              <!-- Reasoning -->
+              <p class="text-sm text-secondary mb-4" x-text="market.reasoning"></p>
+
+              <!-- Confidence -->
+              <div class="flex items-center justify-between">
+                <span class="text-sm text-muted">Confidence</span>
+                <div class="flex items-center gap-2">
+                  <div class="progress" style="width: 80px;">
+                    <div class="progress-bar"
+                         :class="market.confidence >= 0.7 ? 'success' : 'warning'"
+                         :style="{ width: (market.confidence * 100) + '%' }"></div>
+                  </div>
+                  <span class="font-mono text-sm" x-text="(market.confidence * 100).toFixed(0) + '%'"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer container">
+      <div class="footer-content">
+        <div class="footer-text">
+          Kalshi Trading Dashboard &copy; 2025
+        </div>
+        <div class="last-updated">
+          <span class="last-updated-dot"></span>
+          <span>Last updated: <span x-text="$store.app.lastUpdated ? new Date($store.app.lastUpdated).toLocaleString() : 'Loading...'"></span></span>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Scripts -->
+  <script src="js/data-loader.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/animations.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

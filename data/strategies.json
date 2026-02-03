@@ -1,0 +1,214 @@
+{
+  "strategies": [
+    {
+      "id": "momentum-breakout",
+      "name": "Momentum Breakout",
+      "type": "momentum",
+      "description": "Identifies strong price momentum and enters when price breaks above recent highs with volume confirmation. Uses trailing stops to capture extended moves.",
+      "parameters": {
+        "lookbackPeriod": 20,
+        "breakoutThreshold": 0.02,
+        "volumeMultiplier": 1.5,
+        "trailingStopPct": 0.03
+      },
+      "performance": {
+        "winRate": 58.3,
+        "avgReturn": 2.4,
+        "sharpeRatio": 1.42,
+        "maxDrawdown": -8.2
+      },
+      "sparklineData": [100, 102, 101, 105, 108, 106, 112, 115, 113, 118, 122, 120],
+      "status": "active",
+      "bestTimeframe": "4h-24h"
+    },
+    {
+      "id": "volume-spike",
+      "name": "Volume Spike Reversal",
+      "type": "volume",
+      "description": "Detects unusual volume spikes that often precede price reversals. Enters counter-trend positions when volume exceeds 3x average with price at extremes.",
+      "parameters": {
+        "volumeSpikeThreshold": 3.0,
+        "priceExtremePct": 0.85,
+        "holdPeriod": "2h",
+        "stopLossPct": 0.05
+      },
+      "performance": {
+        "winRate": 52.1,
+        "avgReturn": 3.8,
+        "sharpeRatio": 1.18,
+        "maxDrawdown": -12.5
+      },
+      "sparklineData": [100, 97, 103, 99, 108, 104, 110, 106, 115, 111, 118, 124],
+      "status": "active",
+      "bestTimeframe": "1h-4h"
+    },
+    {
+      "id": "mean-reversion-bands",
+      "name": "Bollinger Band Mean Reversion",
+      "type": "mean-reversion",
+      "description": "Trades price returning to the mean after touching Bollinger Bands. Enters long at lower band, short at upper band with tight profit targets.",
+      "parameters": {
+        "bbPeriod": 20,
+        "bbStdDev": 2.0,
+        "entryThreshold": 0.98,
+        "takeProfitPct": 0.02
+      },
+      "performance": {
+        "winRate": 64.7,
+        "avgReturn": 1.2,
+        "sharpeRatio": 1.65,
+        "maxDrawdown": -5.3
+      },
+      "sparklineData": [100, 101, 102, 101, 103, 104, 103, 105, 106, 105, 107, 108],
+      "status": "active",
+      "bestTimeframe": "15m-1h"
+    },
+    {
+      "id": "trend-following-ema",
+      "name": "EMA Trend Following",
+      "type": "trend",
+      "description": "Classic trend-following using EMA crossovers. Goes long when fast EMA crosses above slow EMA, exits on reverse crossover or trailing stop.",
+      "parameters": {
+        "fastEMA": 12,
+        "slowEMA": 26,
+        "signalEMA": 9,
+        "trailingStopPct": 0.04
+      },
+      "performance": {
+        "winRate": 45.2,
+        "avgReturn": 4.1,
+        "sharpeRatio": 1.28,
+        "maxDrawdown": -15.8
+      },
+      "sparklineData": [100, 98, 96, 102, 108, 105, 112, 118, 115, 125, 122, 130],
+      "status": "active",
+      "bestTimeframe": "4h-1d"
+    },
+    {
+      "id": "scalping-spread",
+      "name": "Spread Scalping",
+      "type": "scalping",
+      "description": "Captures small price movements by trading the bid-ask spread. High frequency with very tight stops and small profit targets.",
+      "parameters": {
+        "minSpread": 0.01,
+        "maxSpread": 0.03,
+        "takeProfitPct": 0.005,
+        "stopLossPct": 0.008
+      },
+      "performance": {
+        "winRate": 71.3,
+        "avgReturn": 0.4,
+        "sharpeRatio": 2.1,
+        "maxDrawdown": -3.2
+      },
+      "sparklineData": [100, 100.2, 100.4, 100.3, 100.6, 100.8, 100.7, 101, 101.2, 101.1, 101.4, 101.6],
+      "status": "active",
+      "bestTimeframe": "1m-5m"
+    },
+    {
+      "id": "breakout-consolidation",
+      "name": "Consolidation Breakout",
+      "type": "breakout",
+      "description": "Identifies tight consolidation ranges and trades the breakout direction. Volume confirmation required for entry.",
+      "parameters": {
+        "consolidationPeriod": 12,
+        "rangeThreshold": 0.02,
+        "volumeConfirmation": 2.0,
+        "breakoutBuffer": 0.005
+      },
+      "performance": {
+        "winRate": 55.8,
+        "avgReturn": 2.9,
+        "sharpeRatio": 1.35,
+        "maxDrawdown": -9.7
+      },
+      "sparklineData": [100, 100, 101, 100, 100, 105, 108, 107, 112, 111, 116, 119],
+      "status": "active",
+      "bestTimeframe": "1h-4h"
+    },
+    {
+      "id": "rsi-divergence",
+      "name": "RSI Divergence",
+      "type": "mean-reversion",
+      "description": "Trades divergences between price and RSI indicator. Bullish divergence triggers long, bearish divergence triggers short.",
+      "parameters": {
+        "rsiPeriod": 14,
+        "oversoldLevel": 30,
+        "overboughtLevel": 70,
+        "divergencePeriod": 5
+      },
+      "performance": {
+        "winRate": 56.4,
+        "avgReturn": 2.2,
+        "sharpeRatio": 1.22,
+        "maxDrawdown": -11.3
+      },
+      "sparklineData": [100, 103, 101, 106, 104, 109, 107, 112, 110, 115, 113, 117],
+      "status": "active",
+      "bestTimeframe": "1h-4h"
+    },
+    {
+      "id": "vwap-reversion",
+      "name": "VWAP Reversion",
+      "type": "mean-reversion",
+      "description": "Trades price deviations from VWAP. Enters when price is significantly above/below VWAP expecting reversion to the mean.",
+      "parameters": {
+        "vwapDeviation": 0.02,
+        "entryThreshold": 2.5,
+        "exitAtVwap": true,
+        "maxHoldPeriod": "4h"
+      },
+      "performance": {
+        "winRate": 61.2,
+        "avgReturn": 1.5,
+        "sharpeRatio": 1.48,
+        "maxDrawdown": -6.8
+      },
+      "sparklineData": [100, 101, 102, 101, 103, 102, 104, 103, 105, 104, 106, 107],
+      "status": "active",
+      "bestTimeframe": "15m-2h"
+    },
+    {
+      "id": "news-momentum",
+      "name": "News Event Momentum",
+      "type": "momentum",
+      "description": "Trades momentum following significant news events or data releases. Quick entries with time-based exits.",
+      "parameters": {
+        "momentumThreshold": 0.03,
+        "entryWindow": "5m",
+        "holdPeriod": "30m",
+        "stopLossPct": 0.02
+      },
+      "performance": {
+        "winRate": 49.8,
+        "avgReturn": 3.2,
+        "sharpeRatio": 1.05,
+        "maxDrawdown": -14.2
+      },
+      "sparklineData": [100, 105, 103, 110, 108, 115, 112, 118, 116, 122, 120, 126],
+      "status": "active",
+      "bestTimeframe": "event-driven"
+    },
+    {
+      "id": "pairs-arbitrage",
+      "name": "Correlated Pairs Trading",
+      "type": "mean-reversion",
+      "description": "Trades the spread between correlated markets. Goes long the underperformer and short the outperformer expecting convergence.",
+      "parameters": {
+        "correlationThreshold": 0.8,
+        "spreadZScore": 2.0,
+        "lookbackPeriod": 30,
+        "exitZScore": 0.5
+      },
+      "performance": {
+        "winRate": 67.5,
+        "avgReturn": 0.8,
+        "sharpeRatio": 1.85,
+        "maxDrawdown": -4.5
+      },
+      "sparklineData": [100, 100.5, 101, 101.5, 102, 102.5, 103, 103.5, 104, 104.5, 105, 105.5],
+      "status": "active",
+      "bestTimeframe": "1h-1d"
+    }
+  ]
+}

@@ -1,0 +1,151 @@
+{
+  "backtestPeriod": {
+    "start": "2024-01-01",
+    "end": "2025-01-15"
+  },
+  "strategies": [
+    {
+      "id": "scalping-spread",
+      "name": "Spread Scalping",
+      "totalReturn": 42.3,
+      "winRate": 71.3,
+      "sharpeRatio": 2.10,
+      "maxDrawdown": -3.2,
+      "totalTrades": 856,
+      "profitFactor": 2.45,
+      "avgTrade": 24.70,
+      "rank": 1
+    },
+    {
+      "id": "pairs-arbitrage",
+      "name": "Correlated Pairs",
+      "totalReturn": 38.5,
+      "winRate": 67.5,
+      "sharpeRatio": 1.85,
+      "maxDrawdown": -4.5,
+      "totalTrades": 124,
+      "profitFactor": 2.12,
+      "avgTrade": 155.24,
+      "rank": 2
+    },
+    {
+      "id": "mean-reversion-bands",
+      "name": "Bollinger Bands MR",
+      "totalReturn": 32.8,
+      "winRate": 64.7,
+      "sharpeRatio": 1.65,
+      "maxDrawdown": -5.3,
+      "totalTrades": 234,
+      "profitFactor": 1.89,
+      "avgTrade": 70.09,
+      "rank": 3
+    },
+    {
+      "id": "vwap-reversion",
+      "name": "VWAP Reversion",
+      "totalReturn": 28.4,
+      "winRate": 61.2,
+      "sharpeRatio": 1.48,
+      "maxDrawdown": -6.8,
+      "totalTrades": 312,
+      "profitFactor": 1.72,
+      "avgTrade": 45.51,
+      "rank": 4
+    },
+    {
+      "id": "momentum-breakout",
+      "name": "Momentum Breakout",
+      "totalReturn": 26.2,
+      "winRate": 58.3,
+      "sharpeRatio": 1.42,
+      "maxDrawdown": -8.2,
+      "totalTrades": 186,
+      "profitFactor": 1.58,
+      "avgTrade": 70.43,
+      "rank": 5
+    },
+    {
+      "id": "breakout-consolidation",
+      "name": "Consolidation Breakout",
+      "totalReturn": 24.1,
+      "winRate": 55.8,
+      "sharpeRatio": 1.35,
+      "maxDrawdown": -9.7,
+      "totalTrades": 156,
+      "profitFactor": 1.48,
+      "avgTrade": 77.24,
+      "rank": 6
+    },
+    {
+      "id": "trend-following-ema",
+      "name": "EMA Trend Following",
+      "totalReturn": 21.5,
+      "winRate": 45.2,
+      "sharpeRatio": 1.28,
+      "maxDrawdown": -15.8,
+      "totalTrades": 98,
+      "profitFactor": 1.65,
+      "avgTrade": 109.69,
+      "rank": 7
+    },
+    {
+      "id": "rsi-divergence",
+      "name": "RSI Divergence",
+      "totalReturn": 18.9,
+      "winRate": 56.4,
+      "sharpeRatio": 1.22,
+      "maxDrawdown": -11.3,
+      "totalTrades": 178,
+      "profitFactor": 1.38,
+      "avgTrade": 53.09,
+      "rank": 8
+    },
+    {
+      "id": "volume-spike",
+      "name": "Volume Spike Reversal",
+      "totalReturn": 16.4,
+      "winRate": 52.1,
+      "sharpeRatio": 1.18,
+      "maxDrawdown": -12.5,
+      "totalTrades": 142,
+      "profitFactor": 1.32,
+      "avgTrade": 57.75,
+      "rank": 9
+    },
+    {
+      "id": "news-momentum",
+      "name": "News Event Momentum",
+      "totalReturn": 12.8,
+      "winRate": 49.8,
+      "sharpeRatio": 1.05,
+      "maxDrawdown": -14.2,
+      "totalTrades": 86,
+      "profitFactor": 1.22,
+      "avgTrade": 74.42,
+      "rank": 10
+    }
+  ],
+  "timeBucketPerformance": {
+    "24h": {
+      "scalping-spread": 45.2,
+      "mean-reversion-bands": 38.1,
+      "vwap-reversion": 32.4,
+      "volume-spike": 28.3,
+      "momentum-breakout": 22.1
+    },
+    "7d": {
+      "pairs-arbitrage": 42.8,
+      "breakout-consolidation": 31.2,
+      "momentum-breakout": 28.5,
+      "trend-following-ema": 24.3,
+      "rsi-divergence": 21.8
+    },
+    "30d": {
+      "trend-following-ema": 35.6,
+      "pairs-arbitrage": 32.1,
+      "momentum-breakout": 28.9,
+      "news-momentum": 18.4,
+      "breakout-consolidation": 15.2
+    }
+  }
+}

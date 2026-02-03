@@ -1,0 +1,35 @@
+{
+  "lastUpdated": "2025-01-15T14:30:00Z",
+  "backtestPeriod": {
+    "start": "2024-01-01",
+    "end": "2025-01-15"
+  },
+  "totalPnL": 12847.32,
+  "totalReturn": 28.47,
+  "winRate": 57.8,
+  "totalTrades": 342,
+  "winningTrades": 198,
+  "losingTrades": 144,
+  "avgWin": 145.23,
+  "avgLoss": -89.67,
+  "largestWin": 1245.80,
+  "largestLoss": -534.20,
+  "profitFactor": 1.62,
+  "sharpeRatio": 1.45,
+  "sortinoRatio": 2.18,
+  "maxDrawdown": -8.34,
+  "maxDrawdownPeriod": "2024-08-15 to 2024-09-02",
+  "avgHoldingPeriod": "4.2 hours",
+  "bestStrategy": "Scalping Spread",
+  "worstStrategy": "Trend Following EMA",
+  "activeMarkets": 12,
+  "capitalDeployed": 45120.00,
+  "metrics": {
+    "calmarRatio": 3.42,
+    "avgTradesPerDay": 0.94,
+    "winStreak": 12,
+    "loseStreak": 7,
+    "expectancy": 37.56,
+    "recoveryFactor": 4.28
+  }
+}

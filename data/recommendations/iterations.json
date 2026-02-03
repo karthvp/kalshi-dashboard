@@ -1,0 +1,173 @@
+{
+  "generatedAt": "2025-01-15T14:30:00Z",
+  "strategies": [
+    {
+      "strategyId": "momentum-breakout",
+      "currentPerformance": {
+        "winRate": 58.3,
+        "sharpeRatio": 1.42,
+        "maxDrawdown": -8.2
+      },
+      "recommendations": [
+        {
+          "type": "parameter_adjustment",
+          "priority": "high",
+          "description": "Increase volume confirmation threshold from 1.5x to 2.0x to filter false breakouts",
+          "expectedImprovement": "+3-5% win rate",
+          "backtestEvidence": "Historical data shows 2.0x threshold reduced false signals by 22%"
+        },
+        {
+          "type": "risk_management",
+          "priority": "medium",
+          "description": "Implement time-based exit if no momentum continuation within 2 hours",
+          "expectedImprovement": "-1-2% max drawdown",
+          "backtestEvidence": "60% of losing trades showed no continuation after 90 minutes"
+        }
+      ]
+    },
+    {
+      "strategyId": "volume-spike",
+      "currentPerformance": {
+        "winRate": 52.1,
+        "sharpeRatio": 1.18,
+        "maxDrawdown": -12.5
+      },
+      "recommendations": [
+        {
+          "type": "entry_filter",
+          "priority": "high",
+          "description": "Add RSI confirmation - only enter when RSI is at extremes (>75 or <25)",
+          "expectedImprovement": "+5-8% win rate",
+          "backtestEvidence": "Volume spikes with extreme RSI had 67% win rate vs 52% without"
+        },
+        {
+          "type": "position_sizing",
+          "priority": "medium",
+          "description": "Scale position size based on volume spike magnitude",
+          "expectedImprovement": "+0.3 Sharpe ratio",
+          "backtestEvidence": "Larger spikes (>5x) showed 40% higher profit factor"
+        }
+      ]
+    },
+    {
+      "strategyId": "mean-reversion-bands",
+      "currentPerformance": {
+        "winRate": 64.7,
+        "sharpeRatio": 1.65,
+        "maxDrawdown": -5.3
+      },
+      "recommendations": [
+        {
+          "type": "market_filter",
+          "priority": "medium",
+          "description": "Avoid entries during high volatility periods (VIX > 25)",
+          "expectedImprovement": "+2-3% win rate",
+          "backtestEvidence": "Win rate dropped to 48% during high VIX periods"
+        },
+        {
+          "type": "timing",
+          "priority": "low",
+          "description": "Focus on morning hours (9-11 AM ET) when mean reversion is strongest",
+          "expectedImprovement": "+1-2% win rate",
+          "backtestEvidence": "Morning sessions showed 68% win rate vs 61% afternoon"
+        }
+      ]
+    },
+    {
+      "strategyId": "scalping-spread",
+      "currentPerformance": {
+        "winRate": 71.3,
+        "sharpeRatio": 2.10,
+        "maxDrawdown": -3.2
+      },
+      "recommendations": [
+        {
+          "type": "optimization",
+          "priority": "low",
+          "description": "Strategy performing well - consider increasing position sizes by 20%",
+          "expectedImprovement": "+20% absolute returns",
+          "backtestEvidence": "Drawdown headroom exists, stress test shows resilience"
+        },
+        {
+          "type": "expansion",
+          "priority": "medium",
+          "description": "Extend to additional liquid markets (crypto, commodities)",
+          "expectedImprovement": "+30% trade frequency",
+          "backtestEvidence": "Similar spread patterns observed in BTC and gold markets"
+        }
+      ]
+    },
+    {
+      "strategyId": "trend-following-ema",
+      "currentPerformance": {
+        "winRate": 45.2,
+        "sharpeRatio": 1.28,
+        "maxDrawdown": -15.8
+      },
+      "recommendations": [
+        {
+          "type": "risk_management",
+          "priority": "critical",
+          "description": "Implement maximum loss per trade cap at 3% of capital",
+          "expectedImprovement": "-5-7% max drawdown",
+          "backtestEvidence": "Three trades exceeded 5% loss, contributing 60% of max drawdown"
+        },
+        {
+          "type": "entry_filter",
+          "priority": "high",
+          "description": "Add ADX filter - only enter trends when ADX > 25",
+          "expectedImprovement": "+8-10% win rate",
+          "backtestEvidence": "Non-trending markets (ADX < 20) produced 32% win rate"
+        },
+        {
+          "type": "parameter_adjustment",
+          "priority": "medium",
+          "description": "Consider faster EMAs (8/21) for Kalshi's shorter timeframes",
+          "expectedImprovement": "+5% win rate, faster entries",
+          "backtestEvidence": "12/26 EMAs often lagged Kalshi market resolution"
+        }
+      ]
+    },
+    {
+      "strategyId": "news-momentum",
+      "currentPerformance": {
+        "winRate": 49.8,
+        "sharpeRatio": 1.05,
+        "maxDrawdown": -14.2
+      },
+      "recommendations": [
+        {
+          "type": "entry_timing",
+          "priority": "critical",
+          "description": "Wait 2-3 minutes after news before entry to avoid whipsaws",
+          "expectedImprovement": "+6-8% win rate",
+          "backtestEvidence": "Immediate entries (< 1 min) had 38% win rate vs 58% with delay"
+        },
+        {
+          "type": "event_filter",
+          "priority": "high",
+          "description": "Focus on scheduled events (FOMC, CPI, NFP) over ad-hoc news",
+          "expectedImprovement": "+5% win rate",
+          "backtestEvidence": "Scheduled events showed more predictable reactions"
+        }
+      ]
+    }
+  ],
+  "generalRecommendations": [
+    {
+      "category": "Portfolio",
+      "recommendation": "Allocate 40% to top 3 strategies, 60% distributed among others",
+      "rationale": "Concentration in high-performing strategies while maintaining diversification"
+    },
+    {
+      "category": "Risk",
+      "recommendation": "Implement daily loss limit of 2% of total capital",
+      "rationale": "Prevents cascading losses during adverse market conditions"
+    },
+    {
+      "category": "Timing",
+      "recommendation": "Avoid trading first and last 30 minutes of market hours",
+      "rationale": "Higher volatility and wider spreads reduce edge"
+    }
+  ]
+}

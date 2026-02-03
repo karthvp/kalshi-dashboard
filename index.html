@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kalshi Dashboard - Trading Strategies</title>
+  <meta name="description" content="Visualize Kalshi trading strategies, backtest results, and market recommendations">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/components.css">
+
+  <!-- Alpine.js -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+  <!-- Lightweight Charts -->
+  <script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <div class="nav-brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 3v18h18"/>
+            <path d="M18 17V9"/>
+            <path d="M13 17V5"/>
+            <path d="M8 17v-3"/>
+          </svg>
+        </div>
+        <span>Kalshi Dashboard</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="index.html" class="nav-link active">Overview</a>
+        <a href="strategies.html" class="nav-link">Strategies</a>
+        <a href="markets.html" class="nav-link">Markets</a>
+        <a href="backtests.html" class="nav-link">Backtests</a>
+        <a href="comparison.html" class="nav-link">Comparison</a>
+      </div>
+
+      <div class="nav-actions">
+        <button class="theme-toggle" @click="$store.app.toggleTheme()" aria-label="Toggle theme">
+          <div class="theme-toggle-thumb">
+            <svg x-show="$store.app.theme === 'light'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="5"/>
+              <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+            </svg>
+            <svg x-show="$store.app.theme === 'dark'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </div>
+        </button>
+
+        <button class="nav-menu-btn" @click="$store.app.toggleMobileMenu()">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12h18M3 6h18M3 18h18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Mobile Navigation -->
+  <div class="mobile-nav" :class="{ 'open': $store.app.mobileMenuOpen }" @click.self="$store.app.closeMobileMenu()">
+    <div class="mobile-nav-panel">
+      <button class="btn btn-ghost btn-icon" @click="$store.app.closeMobileMenu()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+      <div class="mobile-nav-links">
+        <a href="index.html" class="mobile-nav-link active">Overview</a>
+        <a href="strategies.html" class="mobile-nav-link">Strategies</a>
+        <a href="markets.html" class="mobile-nav-link">Markets</a>
+        <a href="backtests.html" class="mobile-nav-link">Backtests</a>
+        <a href="comparison.html" class="mobile-nav-link">Comparison</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main x-data="dashboard" x-init="init()">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-bg"></div>
+      <div class="container hero-content">
+        <h1 class="hero-title gradient-text animate-fade-in-up">Trading Dashboard</h1>
+        <p class="hero-subtitle animate-fade-in-up stagger-1">
+          Monitor your Kalshi trading strategies, analyze backtest results, and discover market opportunities.
+        </p>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="container" style="margin-top: -2rem; position: relative; z-index: 10;">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Total P&L -->
+        <div class="kpi-card stagger-item" :class="getPnLClass(kpis.targetPnL)">
+          <div class="kpi-icon" :class="kpis.targetPnL >= 0 ? 'success' : 'danger'">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+            </svg>
+          </div>
+          <div class="kpi-label">Total P&L</div>
+          <div class="kpi-value font-mono" :class="getPnLClass(kpis.targetPnL)">
+            <span x-text="formatCurrency(kpis.totalPnL)">$0.00</span>
+          </div>
+          <div class="kpi-change" :class="kpis.targetPnL >= 0 ? 'up' : 'down'">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path x-show="kpis.targetPnL >= 0" d="M18 15l-6-6-6 6"/>
+              <path x-show="kpis.targetPnL < 0" d="M6 9l6 6 6-6"/>
+            </svg>
+            <span>+28.47% all time</span>
+          </div>
+        </div>
+
+        <!-- Win Rate -->
+        <div class="kpi-card stagger-item">
+          <div class="kpi-icon primary">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+              <polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+          </div>
+          <div class="kpi-label">Win Rate</div>
+          <div class="kpi-value font-mono">
+            <span x-text="formatPercent(kpis.winRate)">0%</span>
+          </div>
+          <div class="kpi-change up">
+            <span>198 wins / 144 losses</span>
+          </div>
+        </div>
+
+        <!-- Active Markets -->
+        <div class="kpi-card stagger-item">
+          <div class="kpi-icon info">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
+            </svg>
+          </div>
+          <div class="kpi-label">Active Markets</div>
+          <div class="kpi-value font-mono">
+            <span x-text="kpis.activeMarkets">0</span>
+          </div>
+          <div class="kpi-change">
+            <span class="live-indicator" style="padding-left: 16px;">Live tracking</span>
+          </div>
+        </div>
+
+        <!-- Best Strategy -->
+        <div class="kpi-card stagger-item">
+          <div class="kpi-icon warning">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+            </svg>
+          </div>
+          <div class="kpi-label">Best Strategy</div>
+          <div class="kpi-value text-lg" x-text="kpis.bestStrategy">-</div>
+          <div class="kpi-change up">
+            <span>71.3% win rate</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Equity Curve -->
+    <section class="container mt-8">
+      <div class="card">
+        <div class="card-header flex justify-between items-center">
+          <h2 class="text-xl font-semibold">Equity Curve</h2>
+          <div class="flex gap-2">
+            <span class="badge badge-success">+28.47%</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div id="equity-chart-overview" style="height: 300px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recent Trades & Recommendations -->
+    <section class="container mt-8">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Recent Trades -->
+        <div class="card">
+          <div class="card-header flex justify-between items-center">
+            <h2 class="text-xl font-semibold">Recent Trades</h2>
+            <a href="backtests.html" class="btn btn-ghost btn-sm">View All</a>
+          </div>
+          <div class="table-container" style="border: none; border-radius: 0;">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Market</th>
+                  <th>Strategy</th>
+                  <th class="text-right">P&L</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="trade in recentTrades.slice(0, 5)" :key="trade.id">
+                  <tr class="table-row-highlight">
+                    <td>
+                      <div class="font-medium text-primary" x-text="trade.market"></div>
+                      <div class="text-xs text-muted" x-text="trade.direction.toUpperCase()"></div>
+                    </td>
+                    <td>
+                      <span class="badge badge-primary" x-text="trade.strategy"></span>
+                    </td>
+                    <td class="text-right mono">
+                      <span :class="trade.pnl >= 0 ? 'text-success' : 'text-danger'"
+                            x-text="(trade.pnl >= 0 ? '+$' : '-$') + Math.abs(trade.pnl).toFixed(2)"></span>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Recommended Markets -->
+        <div class="card">
+          <div class="card-header flex justify-between items-center">
+            <h2 class="text-xl font-semibold">Recommended Markets</h2>
+            <a href="markets.html" class="btn btn-ghost btn-sm">View All</a>
+          </div>
+          <div class="card-body p-0">
+            <div class="flex flex-col">
+              <template x-for="market in recommendations.slice(0, 4)" :key="market.id">
+                <div class="p-4 border-b hover-lift" style="cursor: pointer;">
+                  <div class="flex justify-between items-start mb-2">
+                    <div>
+                      <div class="font-medium" x-text="market.title"></div>
+                      <div class="text-sm text-muted" x-text="market.category"></div>
+                    </div>
+                    <span class="badge"
+                          :class="market.signalStrength === 'strong' ? 'badge-success' : 'badge-warning'"
+                          x-text="market.signalStrength"></span>
+                  </div>
+                  <div class="flex justify-between items-center mt-3">
+                    <div class="progress-labeled" style="flex: 1; max-width: 200px;">
+                      <div class="progress">
+                        <div class="progress-bar primary" :style="{ width: (market.yesPrice * 100) + '%' }"></div>
+                      </div>
+                      <span class="progress-value font-mono" x-text="(market.yesPrice * 100).toFixed(0) + '¢'"></span>
+                    </div>
+                    <span class="badge badge-info" x-text="market.recommendedStrategy"></span>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer container">
+      <div class="footer-content">
+        <div class="footer-text">
+          Kalshi Trading Dashboard &copy; 2025
+        </div>
+        <div class="last-updated">
+          <span class="last-updated-dot"></span>
+          <span>Last updated: <span x-text="$store.app.lastUpdated ? new Date($store.app.lastUpdated).toLocaleString() : 'Loading...'"></span></span>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Scripts -->
+  <script src="js/data-loader.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/animations.js"></script>
+  <script src="js/app.js"></script>
+
+  <script>
+    // Initialize equity chart after data loads
+    document.addEventListener('alpine:init', () => {
+      Alpine.effect(() => {
+        const dashboardEl = document.querySelector('[x-data="dashboard"]');
+        if (dashboardEl && dashboardEl.__x) {
+          const data = dashboardEl.__x.$data;
+          if (data.loaded && data.equityData.length > 0) {
+            window.chartManager.createEquityChart('equity-chart-overview', data.equityData);
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>

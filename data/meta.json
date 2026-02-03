@@ -1,0 +1,8 @@
+{
+  "version": "1.0.0",
+  "lastUpdated": "2025-01-15T14:30:00Z",
+  "dataGeneratedBy": "export_dashboard_data.py",
+  "refreshInterval": 3600,
+  "source": "Kalshi Backtester",
+  "description": "Dashboard data for Kalshi trading strategies visualization"
+}

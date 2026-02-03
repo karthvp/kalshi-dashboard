@@ -1,0 +1,76 @@
+{
+  "markets": [
+    {
+      "id": "BTCUSD-25JAN16-45K",
+      "title": "Bitcoin above $45,000 on Jan 16",
+      "category": "Crypto",
+      "yesPrice": 0.65,
+      "volume": 245800,
+      "expiresAt": "2025-01-16T00:00:00Z",
+      "recommendedStrategy": "volume-spike",
+      "confidence": 0.78,
+      "signalStrength": "strong",
+      "reasoning": "Volume spike detected at support level, historical pattern suggests reversal likely"
+    },
+    {
+      "id": "INXD-25JAN15-5200",
+      "title": "S&P 500 above 5200 on Jan 15",
+      "category": "Indices",
+      "yesPrice": 0.72,
+      "volume": 158420,
+      "expiresAt": "2025-01-15T21:00:00Z",
+      "recommendedStrategy": "momentum-breakout",
+      "confidence": 0.72,
+      "signalStrength": "moderate",
+      "reasoning": "Strong momentum with price breaking above 20-day high, volume confirming"
+    },
+    {
+      "id": "NFLX-EARNINGS-25Q4",
+      "title": "Netflix Q4 earnings beat",
+      "category": "Earnings",
+      "yesPrice": 0.52,
+      "volume": 87600,
+      "expiresAt": "2025-01-21T21:00:00Z",
+      "recommendedStrategy": "news-momentum",
+      "confidence": 0.65,
+      "signalStrength": "moderate",
+      "reasoning": "Pre-earnings positioning suggests positive sentiment, analyst upgrades recent"
+    },
+    {
+      "id": "ETHUSD-25JAN17-2500",
+      "title": "Ethereum above $2,500 on Jan 17",
+      "category": "Crypto",
+      "yesPrice": 0.58,
+      "volume": 134200,
+      "expiresAt": "2025-01-17T00:00:00Z",
+      "recommendedStrategy": "breakout-consolidation",
+      "confidence": 0.69,
+      "signalStrength": "moderate",
+      "reasoning": "Consolidation pattern forming, breakout imminent based on decreasing range"
+    },
+    {
+      "id": "AAPL-25JAN22-195",
+      "title": "Apple above $195 on Jan 22",
+      "category": "Stocks",
+      "yesPrice": 0.71,
+      "volume": 65400,
+      "expiresAt": "2025-01-22T21:00:00Z",
+      "recommendedStrategy": "vwap-reversion",
+      "confidence": 0.74,
+      "signalStrength": "strong",
+      "reasoning": "Price significantly below VWAP, mean reversion expected in low volatility environment"
+    },
+    {
+      "id": "TSLA-25JAN17-250",
+      "title": "Tesla above $250 on Jan 17",
+      "category": "Stocks",
+      "yesPrice": 0.44,
+      "volume": 112300,
+      "expiresAt": "2025-01-17T21:00:00Z",
+      "recommendedStrategy": "rsi-divergence",
+      "confidence": 0.61,
+      "signalStrength": "weak",
+      "reasoning": "Bullish RSI divergence forming, but needs confirmation"
+    }
+  ]
+}
