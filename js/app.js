@@ -59,17 +59,15 @@ document.addEventListener('alpine:init', () => {
       targetActiveMarkets: 0,
       bestStrategy: '-'
     },
-    recentTrades: [],
+    strategies: [],
     recommendations: [],
-    equityData: [],
     loaded: false,
 
     async init() {
       try {
-        const [latest, trades, equity, recommended] = await Promise.all([
+        const [latest, strategiesData, recommended] = await Promise.all([
           DataLoader.load('results/latest.json'),
-          DataLoader.load('results/trades.json'),
-          DataLoader.load('results/equity.json'),
+          DataLoader.load('strategies.json'),
           DataLoader.load('markets/recommended.json')
         ]);
 
@@ -79,9 +77,8 @@ document.addEventListener('alpine:init', () => {
         this.kpis.targetActiveMarkets = latest.activeMarkets || 0;
         this.kpis.bestStrategy = latest.bestStrategy || '-';
 
-        this.recentTrades = (trades.trades || []).slice(0, 10);
+        this.strategies = strategiesData.strategies || [];
         this.recommendations = (recommended.markets || []).slice(0, 6);
-        this.equityData = equity.data || [];
 
         // Trigger counter animations
         this.$nextTick(() => {
@@ -189,7 +186,8 @@ document.addEventListener('alpine:init', () => {
         'mean-reversion': 'amber',
         'trend': 'purple',
         'breakout': 'rose',
-        'scalping': 'primary'
+        'scalping': 'primary',
+        'arbitrage': 'violet'
       };
       return colors[type] || 'primary';
     }
@@ -356,7 +354,6 @@ document.addEventListener('alpine:init', () => {
 
   // Comparison Page Component
   Alpine.data('comparison', () => ({
-    strategies: [],
     comparison: [],
     sortBy: 'totalReturn',
     sortDir: 'desc',
@@ -365,7 +362,17 @@ document.addEventListener('alpine:init', () => {
     async init() {
       try {
         const data = await DataLoader.load('results/comparison.json');
-        this.comparison = data.strategies || [];
+        // Transform snake_case to camelCase
+        this.comparison = (data.strategies || []).map(s => ({
+          id: s.id,
+          name: s.name,
+          totalTrades: s.total_trades || 0,
+          winRate: s.win_rate || 0,
+          totalReturn: s.total_return_pct || 0,
+          maxDrawdown: -(s.max_drawdown_pct || 0),
+          sharpeRatio: s.sharpe_ratio || 0,
+          profitFactor: s.profit_factor || (s.win_rate > 50 ? (s.win_rate / (100 - s.win_rate)) : 0.5)
+        }));
         this.loaded = true;
       } catch (error) {
         console.error('Failed to load comparison data:', error);
@@ -395,7 +402,8 @@ document.addEventListener('alpine:init', () => {
     },
 
     getBarWidth(value, max) {
-      return Math.abs(value) / max * 100;
+      if (max === 0) return 0;
+      return Math.abs(value) / Math.abs(max) * 100;
     },
 
     getMedalColor(index) {

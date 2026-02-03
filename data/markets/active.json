@@ -1,136 +1,136 @@
 {
   "markets": [
     {
-      "id": "INXD-25JAN15-5200",
-      "title": "S&P 500 to close above 5200 on Jan 15",
+      "id": "INXD-26FEB05-5800",
+      "title": "S&P 500 to close above 5800 on Feb 5",
       "category": "Indices",
       "yesPrice": 0.72,
       "noPrice": 0.28,
       "volume": 158420,
       "openInterest": 42500,
-      "expiresAt": "2025-01-15T21:00:00Z",
-      "matchingStrategies": ["momentum-breakout", "trend-following-ema"]
+      "expiresAt": "2026-02-05T21:00:00Z",
+      "matchingStrategies": ["Momentum Breakout", "Trend Following EMA"]
     },
     {
-      "id": "INXD-25JAN15-5150",
-      "title": "S&P 500 to close above 5150 on Jan 15",
+      "id": "INXD-26FEB05-5700",
+      "title": "S&P 500 to close above 5700 on Feb 5",
       "category": "Indices",
       "yesPrice": 0.89,
       "noPrice": 0.11,
       "volume": 98340,
       "openInterest": 31200,
-      "expiresAt": "2025-01-15T21:00:00Z",
-      "matchingStrategies": ["mean-reversion-bands"]
+      "expiresAt": "2026-02-05T21:00:00Z",
+      "matchingStrategies": ["Bollinger Band Mean Reversion"]
     },
     {
-      "id": "BTCUSD-25JAN16-45K",
-      "title": "Bitcoin above $45,000 on Jan 16",
+      "id": "BTCUSD-26FEB04-95K",
+      "title": "Bitcoin above $95,000 on Feb 4",
       "category": "Crypto",
       "yesPrice": 0.65,
       "noPrice": 0.35,
       "volume": 245800,
       "openInterest": 78400,
-      "expiresAt": "2025-01-16T00:00:00Z",
-      "matchingStrategies": ["volume-spike", "momentum-breakout"]
+      "expiresAt": "2026-02-04T00:00:00Z",
+      "matchingStrategies": ["Volume Spike Reversal", "Momentum Breakout"]
     },
     {
-      "id": "FEDRATE-25JAN",
-      "title": "Fed to cut rates in January meeting",
+      "id": "FEDRATE-26MAR",
+      "title": "Fed to cut rates in March meeting",
       "category": "Economics",
-      "yesPrice": 0.15,
-      "noPrice": 0.85,
+      "yesPrice": 0.35,
+      "noPrice": 0.65,
       "volume": 523100,
       "openInterest": 156000,
-      "expiresAt": "2025-01-29T19:00:00Z",
-      "matchingStrategies": ["news-momentum"]
+      "expiresAt": "2026-03-18T19:00:00Z",
+      "matchingStrategies": ["News Momentum"]
     },
     {
-      "id": "ETHUSD-25JAN17-2500",
-      "title": "Ethereum above $2,500 on Jan 17",
+      "id": "ETHUSD-26FEB06-4000",
+      "title": "Ethereum above $4,000 on Feb 6",
       "category": "Crypto",
       "yesPrice": 0.58,
       "noPrice": 0.42,
       "volume": 134200,
       "openInterest": 45600,
-      "expiresAt": "2025-01-17T00:00:00Z",
-      "matchingStrategies": ["breakout-consolidation", "volume-spike"]
+      "expiresAt": "2026-02-06T00:00:00Z",
+      "matchingStrategies": ["Breakout Consolidation", "Volume Spike Reversal"]
     },
     {
-      "id": "NFLX-EARNINGS-25Q4",
-      "title": "Netflix Q4 earnings beat estimates",
+      "id": "NFLX-EARNINGS-26Q1",
+      "title": "Netflix Q1 earnings beat estimates",
       "category": "Earnings",
       "yesPrice": 0.52,
       "noPrice": 0.48,
       "volume": 87600,
       "openInterest": 28900,
-      "expiresAt": "2025-01-21T21:00:00Z",
-      "matchingStrategies": ["news-momentum", "volume-spike"]
+      "expiresAt": "2026-02-10T21:00:00Z",
+      "matchingStrategies": ["News Momentum", "Volume Spike Reversal"]
     },
     {
-      "id": "INXD-25JAN20-5250",
-      "title": "S&P 500 to close above 5250 on Jan 20",
+      "id": "INXD-26FEB10-5850",
+      "title": "S&P 500 to close above 5850 on Feb 10",
       "category": "Indices",
       "yesPrice": 0.48,
       "noPrice": 0.52,
       "volume": 76500,
       "openInterest": 23400,
-      "expiresAt": "2025-01-20T21:00:00Z",
-      "matchingStrategies": ["trend-following-ema", "breakout-consolidation"]
+      "expiresAt": "2026-02-10T21:00:00Z",
+      "matchingStrategies": ["Trend Following EMA", "Breakout Consolidation"]
     },
     {
-      "id": "UNEMPLOYMENT-25JAN",
-      "title": "Unemployment rate below 4% in Jan report",
+      "id": "UNEMPLOYMENT-26FEB",
+      "title": "Unemployment rate below 4% in Feb report",
       "category": "Economics",
       "yesPrice": 0.78,
       "noPrice": 0.22,
       "volume": 198400,
       "openInterest": 67800,
-      "expiresAt": "2025-02-07T13:30:00Z",
-      "matchingStrategies": ["news-momentum"]
+      "expiresAt": "2026-02-07T13:30:00Z",
+      "matchingStrategies": ["News Momentum"]
     },
     {
-      "id": "TSLA-25JAN17-250",
-      "title": "Tesla above $250 on Jan 17",
+      "id": "TSLA-26FEB05-350",
+      "title": "Tesla above $350 on Feb 5",
       "category": "Stocks",
       "yesPrice": 0.44,
       "noPrice": 0.56,
       "volume": 112300,
       "openInterest": 38700,
-      "expiresAt": "2025-01-17T21:00:00Z",
-      "matchingStrategies": ["momentum-breakout", "rsi-divergence"]
+      "expiresAt": "2026-02-05T21:00:00Z",
+      "matchingStrategies": ["Momentum Breakout", "RSI Divergence"]
     },
     {
-      "id": "CPI-25JAN-3PCT",
-      "title": "CPI YoY below 3% in January",
+      "id": "CPI-26FEB-3PCT",
+      "title": "CPI YoY below 3% in February",
       "category": "Economics",
       "yesPrice": 0.62,
       "noPrice": 0.38,
       "volume": 287500,
       "openInterest": 94200,
-      "expiresAt": "2025-02-12T13:30:00Z",
-      "matchingStrategies": ["news-momentum", "pairs-arbitrage"]
+      "expiresAt": "2026-02-12T13:30:00Z",
+      "matchingStrategies": ["News Momentum", "Pairs Arbitrage"]
     },
     {
-      "id": "AAPL-25JAN22-195",
-      "title": "Apple above $195 on Jan 22",
+      "id": "AAPL-26FEB08-240",
+      "title": "Apple above $240 on Feb 8",
       "category": "Stocks",
       "yesPrice": 0.71,
       "noPrice": 0.29,
       "volume": 65400,
       "openInterest": 21800,
-      "expiresAt": "2025-01-22T21:00:00Z",
-      "matchingStrategies": ["vwap-reversion", "mean-reversion-bands"]
+      "expiresAt": "2026-02-08T21:00:00Z",
+      "matchingStrategies": ["VWAP Reversion", "Bollinger Band Mean Reversion"]
     },
     {
-      "id": "GOLD-25JAN18-2050",
-      "title": "Gold above $2050 on Jan 18",
+      "id": "GOLD-26FEB04-2100",
+      "title": "Gold above $2100 on Feb 4",
       "category": "Commodities",
       "yesPrice": 0.55,
       "noPrice": 0.45,
       "volume": 43200,
       "openInterest": 15600,
-      "expiresAt": "2025-01-18T17:00:00Z",
-      "matchingStrategies": ["trend-following-ema", "momentum-breakout"]
+      "expiresAt": "2026-02-04T17:00:00Z",
+      "matchingStrategies": ["Trend Following EMA", "Momentum Breakout"]
     }
   ]
 }

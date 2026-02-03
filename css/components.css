@@ -462,6 +462,18 @@
   background: linear-gradient(135deg, var(--purple-600), var(--purple-500));
 }
 
+.strategy-card-header.breakout {
+  background: linear-gradient(135deg, var(--rose-600), var(--rose-500));
+}
+
+.strategy-card-header.scalping {
+  background: linear-gradient(135deg, var(--primary-600), var(--primary-500));
+}
+
+.strategy-card-header.arbitrage {
+  background: linear-gradient(135deg, #7c3aed, #8b5cf6);
+}
+
 .strategy-card-title {
   font-size: var(--text-lg);
   font-weight: 600;
@@ -470,6 +482,57 @@
 
 .strategy-card-body {
   padding: var(--space-4);
+}
+
+/* Mini Strategy Cards (for homepage grid) */
+.strategy-mini-card {
+  display: block;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  transition: all var(--transition-base);
+  text-decoration: none;
+  color: inherit;
+}
+
+.strategy-mini-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--primary-500);
+}
+
+.strategy-mini-header {
+  padding: var(--space-2) var(--space-3);
+  background: linear-gradient(135deg, var(--primary-600), var(--purple-600));
+}
+
+.strategy-mini-header.momentum {
+  background: linear-gradient(135deg, var(--emerald-600), var(--emerald-500));
+}
+
+.strategy-mini-header.volume {
+  background: linear-gradient(135deg, var(--sky-600), var(--sky-500));
+}
+
+.strategy-mini-header.mean-reversion {
+  background: linear-gradient(135deg, var(--amber-600), var(--amber-500));
+}
+
+.strategy-mini-header.trend {
+  background: linear-gradient(135deg, var(--purple-600), var(--purple-500));
+}
+
+.strategy-mini-header.breakout {
+  background: linear-gradient(135deg, var(--rose-600), var(--rose-500));
+}
+
+.strategy-mini-header.scalping {
+  background: linear-gradient(135deg, var(--primary-600), var(--primary-500));
+}
+
+.strategy-mini-header.arbitrage {
+  background: linear-gradient(135deg, #7c3aed, #8b5cf6);
 }
 
 /* ===========================================

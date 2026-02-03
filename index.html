@@ -21,6 +21,9 @@
 
   <!-- Lightweight Charts -->
   <script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+
+  <!-- Auth Check -->
+  <script src="js/auth.js"></script>
 </head>
 <body>
   <!-- Navigation -->
@@ -47,6 +50,13 @@
       </div>
 
       <div class="nav-actions">
+        <button class="btn btn-ghost btn-sm" onclick="logout()" title="Logout">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
         <button class="theme-toggle" @click="$store.app.toggleTheme()" aria-label="Toggle theme">
           <div class="theme-toggle-thumb">
             <svg x-show="$store.app.theme === 'light'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -118,7 +128,7 @@
               <path x-show="kpis.targetPnL >= 0" d="M18 15l-6-6-6 6"/>
               <path x-show="kpis.targetPnL < 0" d="M6 9l6 6 6-6"/>
             </svg>
-            <span>+28.47% all time</span>
+            <span>+49.66% total return</span>
           </div>
         </div>
 
@@ -135,7 +145,7 @@
             <span x-text="formatPercent(kpis.winRate)">0%</span>
           </div>
           <div class="kpi-change up">
-            <span>198 wins / 144 losses</span>
+            <span>637 wins / 318 losses</span>
           </div>
         </div>
 
@@ -166,99 +176,84 @@
           <div class="kpi-label">Best Strategy</div>
           <div class="kpi-value text-lg" x-text="kpis.bestStrategy">-</div>
           <div class="kpi-change up">
-            <span>71.3% win rate</span>
+            <span>66.7% win rate, 49.66% return</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Equity Curve -->
+    <!-- Strategy Performance Grid -->
     <section class="container mt-8">
-      <div class="card">
-        <div class="card-header flex justify-between items-center">
-          <h2 class="text-xl font-semibold">Equity Curve</h2>
-          <div class="flex gap-2">
-            <span class="badge badge-success">+28.47%</span>
-          </div>
-        </div>
-        <div class="card-body">
-          <div id="equity-chart-overview" style="height: 300px;"></div>
-        </div>
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold">Strategy Performance</h2>
+        <a href="strategies.html" class="btn btn-ghost btn-sm">View Details</a>
       </div>
-    </section>
-
-    <!-- Recent Trades & Recommendations -->
-    <section class="container mt-8">
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Recent Trades -->
-        <div class="card">
-          <div class="card-header flex justify-between items-center">
-            <h2 class="text-xl font-semibold">Recent Trades</h2>
-            <a href="backtests.html" class="btn btn-ghost btn-sm">View All</a>
-          </div>
-          <div class="table-container" style="border: none; border-radius: 0;">
-            <table class="table">
-              <thead>
-                <tr>
-                  <th>Market</th>
-                  <th>Strategy</th>
-                  <th class="text-right">P&L</th>
-                </tr>
-              </thead>
-              <tbody>
-                <template x-for="trade in recentTrades.slice(0, 5)" :key="trade.id">
-                  <tr class="table-row-highlight">
-                    <td>
-                      <div class="font-medium text-primary" x-text="trade.market"></div>
-                      <div class="text-xs text-muted" x-text="trade.direction.toUpperCase()"></div>
-                    </td>
-                    <td>
-                      <span class="badge badge-primary" x-text="trade.strategy"></span>
-                    </td>
-                    <td class="text-right mono">
-                      <span :class="trade.pnl >= 0 ? 'text-success' : 'text-danger'"
-                            x-text="(trade.pnl >= 0 ? '+$' : '-$') + Math.abs(trade.pnl).toFixed(2)"></span>
-                    </td>
-                  </tr>
-                </template>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Recommended Markets -->
-        <div class="card">
-          <div class="card-header flex justify-between items-center">
-            <h2 class="text-xl font-semibold">Recommended Markets</h2>
-            <a href="markets.html" class="btn btn-ghost btn-sm">View All</a>
-          </div>
-          <div class="card-body p-0">
-            <div class="flex flex-col">
-              <template x-for="market in recommendations.slice(0, 4)" :key="market.id">
-                <div class="p-4 border-b hover-lift" style="cursor: pointer;">
-                  <div class="flex justify-between items-start mb-2">
-                    <div>
-                      <div class="font-medium" x-text="market.title"></div>
-                      <div class="text-sm text-muted" x-text="market.category"></div>
-                    </div>
-                    <span class="badge"
-                          :class="market.signalStrength === 'strong' ? 'badge-success' : 'badge-warning'"
-                          x-text="market.signalStrength"></span>
-                  </div>
-                  <div class="flex justify-between items-center mt-3">
-                    <div class="progress-labeled" style="flex: 1; max-width: 200px;">
-                      <div class="progress">
-                        <div class="progress-bar primary" :style="{ width: (market.yesPrice * 100) + '%' }"></div>
-                      </div>
-                      <span class="progress-value font-mono" x-text="(market.yesPrice * 100).toFixed(0) + '¢'"></span>
-                    </div>
-                    <span class="badge badge-info" x-text="market.recommendedStrategy"></span>
-                  </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+        <template x-for="(strategy, index) in strategies" :key="strategy.id">
+          <a :href="'backtests.html?strategy=' + strategy.id" class="strategy-mini-card stagger-item" :style="{ animationDelay: (index * 30) + 'ms' }">
+            <div class="strategy-mini-header" :class="strategy.type">
+              <span class="text-sm font-semibold text-white truncate" x-text="strategy.name"></span>
+            </div>
+            <div class="p-3">
+              <div class="grid grid-cols-2 gap-2 text-xs mb-2">
+                <div>
+                  <div class="text-muted">Win Rate</div>
+                  <div class="font-mono font-bold" :class="strategy.performance.winRate >= 50 ? 'text-success' : 'text-danger'"
+                       x-text="strategy.performance.winRate + '%'"></div>
                 </div>
-              </template>
+                <div>
+                  <div class="text-muted">Return</div>
+                  <div class="font-mono font-bold" :class="strategy.performance.totalReturn >= 0 ? 'text-success' : 'text-danger'"
+                       x-text="(strategy.performance.totalReturn >= 0 ? '+' : '') + strategy.performance.totalReturn + '%'"></div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <div class="text-muted">Sharpe</div>
+                  <div class="font-mono" x-text="strategy.performance.sharpeRatio ? strategy.performance.sharpeRatio.toFixed(2) : '0.00'"></div>
+                </div>
+                <div>
+                  <div class="text-muted">Max DD</div>
+                  <div class="font-mono text-danger" x-text="strategy.performance.maxDrawdown + '%'"></div>
+                </div>
+              </div>
+            </div>
+          </a>
+        </template>
+      </div>
+    </section>
+
+    <!-- Recommended Markets -->
+    <section class="container mt-8">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold">Recommended Markets</h2>
+        <a href="markets.html" class="btn btn-ghost btn-sm">View All</a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <template x-for="market in recommendations.slice(0, 6)" :key="market.id">
+          <div class="card hover-lift">
+            <div class="card-body p-4">
+              <div class="flex justify-between items-start mb-3">
+                <div>
+                  <div class="font-medium" x-text="market.title"></div>
+                  <div class="text-sm text-muted" x-text="market.category"></div>
+                </div>
+                <span class="badge"
+                      :class="market.signalStrength === 'strong' ? 'badge-success' : 'badge-warning'"
+                      x-text="market.signalStrength"></span>
+              </div>
+              <div class="flex justify-between items-center">
+                <div class="progress-labeled" style="flex: 1; max-width: 150px;">
+                  <div class="progress">
+                    <div class="progress-bar primary" :style="{ width: (market.yesPrice * 100) + '%' }"></div>
+                  </div>
+                  <span class="progress-value font-mono text-sm" x-text="(market.yesPrice * 100).toFixed(0) + '¢'"></span>
+                </div>
+                <span class="badge badge-info text-xs" x-text="market.recommendedStrategy"></span>
+              </div>
             </div>
           </div>
-        </div>
+        </template>
       </div>
     </section>
 
@@ -282,19 +277,5 @@
   <script src="js/animations.js"></script>
   <script src="js/app.js"></script>
 
-  <script>
-    // Initialize equity chart after data loads
-    document.addEventListener('alpine:init', () => {
-      Alpine.effect(() => {
-        const dashboardEl = document.querySelector('[x-data="dashboard"]');
-        if (dashboardEl && dashboardEl.__x) {
-          const data = dashboardEl.__x.$data;
-          if (data.loaded && data.equityData.length > 0) {
-            window.chartManager.createEquityChart('equity-chart-overview', data.equityData);
-          }
-        }
-      });
-    });
-  </script>
 </body>
 </html>

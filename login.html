@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Kalshi Dashboard</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/components.css">
+
+  <style>
+    .login-container {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-4);
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-2xl);
+      backdrop-filter: blur(12px);
+      overflow: hidden;
+    }
+
+    .login-header {
+      padding: var(--space-8) var(--space-6) var(--space-6);
+      text-align: center;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(139, 92, 246, 0.1));
+    }
+
+    .login-logo {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto var(--space-4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--primary-500), var(--purple-500));
+      border-radius: var(--radius-xl);
+      color: white;
+    }
+
+    .login-title {
+      font-size: var(--text-2xl);
+      font-weight: 700;
+      margin-bottom: var(--space-2);
+    }
+
+    .login-subtitle {
+      color: var(--text-muted);
+      font-size: var(--text-sm);
+    }
+
+    .login-body {
+      padding: var(--space-6);
+    }
+
+    .form-group {
+      margin-bottom: var(--space-4);
+    }
+
+    .form-label {
+      display: block;
+      margin-bottom: var(--space-2);
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .form-input {
+      width: 100%;
+      padding: var(--space-3) var(--space-4);
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      color: var(--text-primary);
+      font-size: var(--text-base);
+      font-family: var(--font-sans);
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .form-input:focus {
+      outline: none;
+      border-color: var(--primary-500);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+    }
+
+    .form-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .login-error {
+      background: rgba(244, 63, 94, 0.1);
+      border: 1px solid rgba(244, 63, 94, 0.3);
+      color: var(--rose-400);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-lg);
+      font-size: var(--text-sm);
+      margin-bottom: var(--space-4);
+      display: none;
+    }
+
+    .login-error.show {
+      display: block;
+      animation: shake 0.5s ease-in-out;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-5px); }
+      40%, 80% { transform: translateX(5px); }
+    }
+
+    .login-btn {
+      width: 100%;
+      padding: var(--space-3) var(--space-4);
+      background: linear-gradient(135deg, var(--primary-500), var(--purple-500));
+      color: white;
+      font-weight: 600;
+      font-size: var(--text-base);
+      border: none;
+      border-radius: var(--radius-lg);
+      cursor: pointer;
+      transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+    }
+
+    .login-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 20px rgba(99, 102, 241, 0.4);
+    }
+
+    .login-btn:active {
+      transform: translateY(0);
+    }
+
+    .login-footer {
+      padding: var(--space-4) var(--space-6);
+      border-top: 1px solid var(--border-color);
+      text-align: center;
+    }
+
+    .login-footer-text {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="login-container gradient-mesh">
+    <div class="login-card animate-fade-in-scale">
+      <div class="login-header">
+        <div class="login-logo">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 3v18h18"/>
+            <path d="M18 17V9"/>
+            <path d="M13 17V5"/>
+            <path d="M8 17v-3"/>
+          </svg>
+        </div>
+        <h1 class="login-title">Kalshi Dashboard</h1>
+        <p class="login-subtitle">Enter password to access</p>
+      </div>
+
+      <div class="login-body">
+        <div id="error-message" class="login-error">
+          Incorrect password. Please try again.
+        </div>
+
+        <form id="login-form" onsubmit="return handleLogin(event)">
+          <div class="form-group">
+            <label class="form-label" for="password">Password</label>
+            <input
+              type="password"
+              id="password"
+              class="form-input"
+              placeholder="Enter password"
+              autocomplete="current-password"
+              required
+            >
+          </div>
+
+          <button type="submit" class="login-btn btn-shine">
+            Access Dashboard
+          </button>
+        </form>
+      </div>
+
+      <div class="login-footer">
+        <p class="login-footer-text">Trading Strategy Analysis Platform</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Check if already authenticated
+    if (localStorage.getItem('kalshi-auth') === 'authenticated') {
+      window.location.href = 'index.html';
+    }
+
+    function handleLogin(event) {
+      event.preventDefault();
+
+      const password = document.getElementById('password').value;
+      const errorEl = document.getElementById('error-message');
+
+      if (password === 'rocket') {
+        localStorage.setItem('kalshi-auth', 'authenticated');
+        window.location.href = 'index.html';
+      } else {
+        errorEl.classList.add('show');
+        document.getElementById('password').value = '';
+        document.getElementById('password').focus();
+
+        // Remove error after 3 seconds
+        setTimeout(() => {
+          errorEl.classList.remove('show');
+        }, 3000);
+      }
+
+      return false;
+    }
+  </script>
+</body>
+</html>
