@@ -198,23 +198,23 @@
               <div class="grid grid-cols-2 gap-2 text-xs mb-2">
                 <div>
                   <div class="text-muted">Win Rate</div>
-                  <div class="font-mono font-bold" :class="strategy.performance.winRate >= 50 ? 'text-success' : 'text-danger'"
-                       x-text="strategy.performance.winRate + '%'"></div>
+                  <div class="font-mono font-bold" :class="strategy.winRate >= 50 ? 'text-success' : 'text-danger'"
+                       x-text="strategy.winRate + '%'"></div>
                 </div>
                 <div>
                   <div class="text-muted">Return</div>
-                  <div class="font-mono font-bold" :class="strategy.performance.totalReturn >= 0 ? 'text-success' : 'text-danger'"
-                       x-text="(strategy.performance.totalReturn >= 0 ? '+' : '') + strategy.performance.totalReturn + '%'"></div>
+                  <div class="font-mono font-bold" :class="strategy.totalReturn >= 0 ? 'text-success' : 'text-danger'"
+                       x-text="(strategy.totalReturn >= 0 ? '+' : '') + strategy.totalReturn + '%'"></div>
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-2 text-xs">
                 <div>
                   <div class="text-muted">Sharpe</div>
-                  <div class="font-mono" x-text="strategy.performance.sharpeRatio ? strategy.performance.sharpeRatio.toFixed(2) : '0.00'"></div>
+                  <div class="font-mono" x-text="strategy.sharpeRatio ? strategy.sharpeRatio.toFixed(2) : '0.00'"></div>
                 </div>
                 <div>
                   <div class="text-muted">Max DD</div>
-                  <div class="font-mono text-danger" x-text="strategy.performance.maxDrawdown + '%'"></div>
+                  <div class="font-mono text-danger" x-text="strategy.maxDrawdown + '%'"></div>
                 </div>
               </div>
             </div>
