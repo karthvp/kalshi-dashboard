@@ -20,31 +20,31 @@ class ChartManager {
 
     return {
       layout: {
-        background: { type: 'solid', color: isDark ? '#0f172a' : '#ffffff' },
-        textColor: isDark ? '#94a3b8' : '#64748b'
+        background: { type: 'solid', color: isDark ? '#0a0f0a' : '#ffffff' },
+        textColor: isDark ? '#9ca3af' : '#6b7280'
       },
       grid: {
-        vertLines: { color: isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(71, 85, 105, 0.1)' },
-        horzLines: { color: isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(71, 85, 105, 0.1)' }
+        vertLines: { color: isDark ? 'rgba(16, 185, 129, 0.1)' : 'rgba(5, 150, 105, 0.1)' },
+        horzLines: { color: isDark ? 'rgba(16, 185, 129, 0.1)' : 'rgba(5, 150, 105, 0.1)' }
       },
       crosshair: {
         mode: LightweightCharts.CrosshairMode.Normal,
         vertLine: {
-          color: isDark ? '#6366f1' : '#4f46e5',
+          color: isDark ? '#10b981' : '#059669',
           width: 1,
           style: LightweightCharts.LineStyle.Dashed
         },
         horzLine: {
-          color: isDark ? '#6366f1' : '#4f46e5',
+          color: isDark ? '#10b981' : '#059669',
           width: 1,
           style: LightweightCharts.LineStyle.Dashed
         }
       },
       rightPriceScale: {
-        borderColor: isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(71, 85, 105, 0.2)'
+        borderColor: isDark ? 'rgba(16, 185, 129, 0.2)' : 'rgba(5, 150, 105, 0.2)'
       },
       timeScale: {
-        borderColor: isDark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(71, 85, 105, 0.2)',
+        borderColor: isDark ? 'rgba(16, 185, 129, 0.2)' : 'rgba(5, 150, 105, 0.2)',
         timeVisible: true,
         secondsVisible: false
       }
@@ -69,11 +69,11 @@ class ChartManager {
       handleScale: true
     });
 
-    // Create area series for equity curve
+    // Create area series for equity curve - Emerald with gold accent
     const areaSeries = chart.addAreaSeries({
-      lineColor: '#6366f1',
-      topColor: 'rgba(99, 102, 241, 0.4)',
-      bottomColor: 'rgba(99, 102, 241, 0.0)',
+      lineColor: '#10b981',
+      topColor: 'rgba(16, 185, 129, 0.4)',
+      bottomColor: 'rgba(251, 191, 36, 0.05)',
       lineWidth: 2,
       crosshairMarkerVisible: true,
       crosshairMarkerRadius: 4
@@ -149,7 +149,7 @@ class ChartManager {
 
     // Create volume series
     const volumeSeries = chart.addHistogramSeries({
-      color: '#6366f1',
+      color: '#fbbf24',
       priceFormat: { type: 'volume' },
       priceScaleId: '',
       scaleMargins: { top: 0.8, bottom: 0 }
@@ -237,7 +237,7 @@ class ChartManager {
   /**
    * Create a sparkline chart
    */
-  createSparkline(containerId, data, color = '#6366f1') {
+  createSparkline(containerId, data, color = '#10b981') {
     const container = document.getElementById(containerId);
     if (!container) return null;
 

@@ -40,7 +40,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--primary-500), var(--purple-500));
+  background: linear-gradient(135deg, var(--primary-500), var(--gold-500));
   border-radius: var(--radius-lg);
   color: white;
 }
@@ -74,7 +74,7 @@
 
 .nav-link.active {
   color: var(--primary-400);
-  background: rgba(99, 102, 241, 0.1);
+  background: rgba(16, 185, 129, 0.1);
 }
 
 .nav-link.active::after {
@@ -84,7 +84,7 @@
   left: var(--space-4);
   right: var(--space-4);
   height: 2px;
-  background: linear-gradient(90deg, var(--primary-500), var(--purple-500));
+  background: linear-gradient(90deg, var(--primary-500), var(--gold-400));
   border-radius: var(--radius-full);
 }
 
@@ -203,7 +203,7 @@
 
 [data-theme="dark"] .theme-toggle-thumb {
   transform: translateX(20px);
-  background: linear-gradient(135deg, var(--primary-400), var(--purple-400));
+  background: linear-gradient(135deg, var(--primary-400), var(--gold-400));
 }
 
 .theme-toggle-icon {
@@ -226,10 +226,11 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 80% 50% at 50% -20%, var(--purple-600), transparent),
-    radial-gradient(ellipse 60% 40% at 100% 0%, var(--primary-600), transparent),
-    radial-gradient(ellipse 60% 40% at 0% 100%, var(--primary-700), transparent);
-  opacity: 0.3;
+    radial-gradient(ellipse 80% 50% at 20% -10%, rgba(16, 185, 129, 0.4), transparent),
+    radial-gradient(ellipse 60% 40% at 90% 10%, rgba(251, 191, 36, 0.3), transparent),
+    radial-gradient(ellipse 50% 30% at 0% 80%, rgba(16, 185, 129, 0.25), transparent),
+    radial-gradient(ellipse 40% 30% at 100% 100%, rgba(245, 158, 11, 0.2), transparent);
+  opacity: 0.5;
 }
 
 [data-theme="light"] .hero-bg {
@@ -318,9 +319,9 @@
   padding: 1px;
   border-radius: inherit;
   background: linear-gradient(135deg,
-    rgba(99, 102, 241, 0.3),
-    rgba(139, 92, 246, 0.3),
-    rgba(99, 102, 241, 0.1)
+    rgba(16, 185, 129, 0.3),
+    rgba(251, 191, 36, 0.25),
+    rgba(16, 185, 129, 0.1)
   );
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
@@ -332,9 +333,9 @@
 
 .kpi-card:hover::before {
   background: linear-gradient(135deg,
-    rgba(99, 102, 241, 0.5),
-    rgba(139, 92, 246, 0.5),
-    rgba(99, 102, 241, 0.3)
+    rgba(16, 185, 129, 0.5),
+    rgba(251, 191, 36, 0.4),
+    rgba(16, 185, 129, 0.3)
   );
 }
 
@@ -365,8 +366,13 @@
 }
 
 .kpi-icon.primary {
-  background: rgba(99, 102, 241, 0.15);
+  background: rgba(16, 185, 129, 0.15);
   color: var(--primary-400);
+}
+
+.kpi-icon.gold {
+  background: rgba(251, 191, 36, 0.15);
+  color: var(--gold-400);
 }
 
 .kpi-icon.success {
@@ -443,7 +449,7 @@
 
 .strategy-card-header {
   padding: var(--space-4);
-  background: linear-gradient(135deg, var(--primary-600), var(--purple-600));
+  background: linear-gradient(135deg, var(--primary-600), var(--primary-500));
 }
 
 .strategy-card-header.momentum {
@@ -471,7 +477,7 @@
 }
 
 .strategy-card-header.arbitrage {
-  background: linear-gradient(135deg, #7c3aed, #8b5cf6);
+  background: linear-gradient(135deg, var(--gold-600), var(--gold-500));
 }
 
 .strategy-card-title {
@@ -504,7 +510,7 @@
 
 .strategy-mini-header {
   padding: var(--space-2) var(--space-3);
-  background: linear-gradient(135deg, var(--primary-600), var(--purple-600));
+  background: linear-gradient(135deg, var(--primary-600), var(--primary-500));
 }
 
 .strategy-mini-header.momentum {
@@ -532,7 +538,7 @@
 }
 
 .strategy-mini-header.arbitrage {
-  background: linear-gradient(135deg, #7c3aed, #8b5cf6);
+  background: linear-gradient(135deg, var(--gold-600), var(--gold-500));
 }
 
 /* ===========================================
@@ -562,14 +568,25 @@
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--primary-500), var(--purple-500));
+  background: linear-gradient(135deg, var(--primary-500), var(--primary-600));
   color: white;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
 }
 
 .btn-primary:hover:not(:disabled) {
   transform: scale(1.02);
-  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4);
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4);
+}
+
+.btn-gold {
+  background: linear-gradient(135deg, var(--gold-500), var(--gold-400));
+  color: #0a0f0a;
+  box-shadow: 0 2px 8px rgba(251, 191, 36, 0.3);
+}
+
+.btn-gold:hover:not(:disabled) {
+  transform: scale(1.02);
+  box-shadow: 0 4px 16px rgba(251, 191, 36, 0.4);
 }
 
 .btn-secondary {
@@ -638,8 +655,13 @@
 }
 
 .badge-primary {
-  background: rgba(99, 102, 241, 0.15);
+  background: rgba(16, 185, 129, 0.15);
   color: var(--primary-400);
+}
+
+.badge-gold {
+  background: rgba(251, 191, 36, 0.15);
+  color: var(--gold-400);
 }
 
 .badge-success {
@@ -684,7 +706,7 @@
 
 .pill.active {
   color: white;
-  background: linear-gradient(135deg, var(--primary-500), var(--purple-500));
+  background: linear-gradient(135deg, var(--primary-500), var(--primary-600));
   border-color: transparent;
 }
 
@@ -736,7 +758,7 @@
 }
 
 .table tbody tr.selected {
-  background: rgba(99, 102, 241, 0.1);
+  background: rgba(16, 185, 129, 0.1);
 }
 
 .table td.mono {
@@ -783,7 +805,7 @@
 }
 
 .progress-bar.primary {
-  background: linear-gradient(90deg, var(--primary-500), var(--purple-500));
+  background: linear-gradient(90deg, var(--primary-500), var(--gold-400));
 }
 
 .progress-bar.success {
@@ -1208,18 +1230,18 @@
 
 .podium-place:nth-child(1) .podium-stand {
   height: 140px;
-  background: linear-gradient(180deg, rgba(234, 179, 8, 0.2), var(--bg-tertiary));
+  background: linear-gradient(180deg, rgba(251, 191, 36, 0.25), var(--bg-tertiary));
 }
 
 .podium-place:nth-child(2) .podium-stand {
   height: 180px;
   order: -1;
-  background: linear-gradient(180deg, rgba(99, 102, 241, 0.2), var(--bg-tertiary));
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.25), var(--bg-tertiary));
 }
 
 .podium-place:nth-child(3) .podium-stand {
   height: 100px;
-  background: linear-gradient(180deg, rgba(168, 85, 247, 0.2), var(--bg-tertiary));
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.2), var(--bg-tertiary));
 }
 
 .podium-medal {

@@ -114,7 +114,7 @@
   }
 }
 
-/* Glow Pulse */
+/* Glow Pulse - Emerald */
 @keyframes glowPulse {
   0%, 100% {
     box-shadow: 0 0 5px var(--glow-primary),
@@ -124,6 +124,19 @@
     box-shadow: 0 0 10px var(--glow-primary),
                 0 0 20px var(--glow-primary),
                 0 0 30px var(--glow-primary);
+  }
+}
+
+/* Gold Glow Pulse */
+@keyframes goldGlowPulse {
+  0%, 100% {
+    box-shadow: 0 0 5px var(--glow-gold),
+                0 0 10px var(--glow-gold);
+  }
+  50% {
+    box-shadow: 0 0 10px var(--glow-gold),
+                0 0 20px var(--glow-gold),
+                0 0 30px var(--glow-gold);
   }
 }
 
@@ -287,11 +300,15 @@
   animation: glowPulse 2s ease-in-out infinite;
 }
 
+.animate-gold-glow-pulse {
+  animation: goldGlowPulse 2s ease-in-out infinite;
+}
+
 .animate-shimmer {
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.1),
+    rgba(251, 191, 36, 0.15),
     transparent
   );
   background-size: 200% 100%;
@@ -382,6 +399,10 @@
 
 .hover-glow:hover {
   box-shadow: 0 0 20px var(--glow-primary);
+}
+
+.hover-glow-gold:hover {
+  box-shadow: 0 0 20px var(--glow-gold);
 }
 
 .hover-glow-success:hover {
@@ -502,7 +523,7 @@
   inset: -2px;
   padding: 2px;
   border-radius: inherit;
-  background: linear-gradient(45deg, var(--primary-500), var(--purple-500), var(--primary-500));
+  background: linear-gradient(45deg, var(--primary-500), var(--gold-400), var(--primary-500));
   background-size: 200% 200%;
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,

@@ -4,21 +4,27 @@
 
 /* CSS Custom Properties (Design Tokens) */
 :root {
-  /* Color Palette */
-  --primary-50: #eef2ff;
-  --primary-100: #e0e7ff;
-  --primary-200: #c7d2fe;
-  --primary-300: #a5b4fc;
-  --primary-400: #818cf8;
-  --primary-500: #6366f1;
-  --primary-600: #4f46e5;
-  --primary-700: #4338ca;
-  --primary-800: #3730a3;
-  --primary-900: #312e81;
+  /* Color Palette - Emerald & Gold Luxe */
 
-  --purple-400: #a78bfa;
-  --purple-500: #8b5cf6;
-  --purple-600: #7c3aed;
+  /* Primary - Emerald */
+  --primary-50: #ecfdf5;
+  --primary-100: #d1fae5;
+  --primary-200: #a7f3d0;
+  --primary-300: #6ee7b7;
+  --primary-400: #34d399;
+  --primary-500: #10b981;
+  --primary-600: #059669;
+  --primary-700: #047857;
+  --primary-800: #065f46;
+  --primary-900: #064e3b;
+
+  /* Secondary - Gold */
+  --gold-200: #fef08a;
+  --gold-300: #fde68a;
+  --gold-400: #fbbf24;
+  --gold-500: #f59e0b;
+  --gold-600: #d97706;
+  --gold-700: #b45309;
 
   --emerald-400: #34d399;
   --emerald-500: #10b981;
@@ -86,62 +92,64 @@
   --animation-duration-slow: 500ms;
 }
 
-/* Dark Theme (Default) */
+/* Dark Theme (Default) - Emerald & Gold Luxe */
 [data-theme="dark"] {
-  --bg-primary: #0f172a;
-  --bg-secondary: #1e293b;
-  --bg-tertiary: #334155;
-  --bg-elevated: rgba(30, 41, 59, 0.8);
+  --bg-primary: #0a0f0a;
+  --bg-secondary: #0f1a0f;
+  --bg-tertiary: #162016;
+  --bg-elevated: rgba(15, 26, 15, 0.9);
 
   --text-primary: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --text-inverse: #0f172a;
+  --text-secondary: #d1d5db;
+  --text-muted: #9ca3af;
+  --text-inverse: #0a0f0a;
 
-  --border-color: rgba(148, 163, 184, 0.2);
-  --border-color-strong: rgba(148, 163, 184, 0.3);
+  --border-color: rgba(16, 185, 129, 0.15);
+  --border-color-strong: rgba(16, 185, 129, 0.25);
 
-  --card-bg: rgba(30, 41, 59, 0.6);
-  --card-border: rgba(148, 163, 184, 0.1);
+  --card-bg: rgba(15, 26, 15, 0.7);
+  --card-border: rgba(16, 185, 129, 0.1);
 
-  --glow-primary: rgba(99, 102, 241, 0.4);
+  --glow-primary: rgba(16, 185, 129, 0.4);
+  --glow-gold: rgba(251, 191, 36, 0.35);
   --glow-success: rgba(16, 185, 129, 0.4);
   --glow-danger: rgba(244, 63, 94, 0.4);
 
   /* Chart colors */
-  --chart-bg: #0f172a;
-  --chart-grid: rgba(148, 163, 184, 0.1);
-  --chart-text: #94a3b8;
+  --chart-bg: #0a0f0a;
+  --chart-grid: rgba(16, 185, 129, 0.1);
+  --chart-text: #9ca3af;
   --chart-candle-up: #10b981;
   --chart-candle-down: #f43f5e;
 }
 
-/* Light Theme */
+/* Light Theme - Emerald & Gold Luxe */
 [data-theme="light"] {
-  --bg-primary: #f8fafc;
-  --bg-secondary: #e2e8f0;
-  --bg-tertiary: #cbd5e1;
-  --bg-elevated: rgba(255, 255, 255, 0.9);
+  --bg-primary: #fafdf7;
+  --bg-secondary: #ecf5e7;
+  --bg-tertiary: #d4e7cd;
+  --bg-elevated: rgba(255, 255, 255, 0.95);
 
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
+  --text-primary: #0a0f0a;
+  --text-secondary: #374151;
+  --text-muted: #6b7280;
   --text-inverse: #f8fafc;
 
-  --border-color: rgba(71, 85, 105, 0.2);
-  --border-color-strong: rgba(71, 85, 105, 0.3);
+  --border-color: rgba(5, 150, 105, 0.2);
+  --border-color-strong: rgba(5, 150, 105, 0.3);
 
-  --card-bg: rgba(255, 255, 255, 0.8);
-  --card-border: rgba(71, 85, 105, 0.1);
+  --card-bg: rgba(255, 255, 255, 0.9);
+  --card-border: rgba(5, 150, 105, 0.15);
 
-  --glow-primary: rgba(99, 102, 241, 0.3);
+  --glow-primary: rgba(16, 185, 129, 0.3);
+  --glow-gold: rgba(251, 191, 36, 0.3);
   --glow-success: rgba(16, 185, 129, 0.3);
   --glow-danger: rgba(244, 63, 94, 0.3);
 
   /* Chart colors */
   --chart-bg: #ffffff;
-  --chart-grid: rgba(71, 85, 105, 0.1);
-  --chart-text: #64748b;
+  --chart-grid: rgba(5, 150, 105, 0.1);
+  --chart-text: #6b7280;
   --chart-candle-up: #059669;
   --chart-candle-down: #e11d48;
 }
@@ -391,19 +399,22 @@ a:hover {
 .opacity-75 { opacity: 0.75; }
 .opacity-100 { opacity: 1; }
 
-/* Gradient Backgrounds */
+/* Gradient Backgrounds - Emerald & Gold */
 .gradient-mesh {
   background:
-    radial-gradient(at 40% 20%, var(--purple-600) 0px, transparent 50%),
-    radial-gradient(at 80% 0%, var(--primary-600) 0px, transparent 50%),
-    radial-gradient(at 0% 50%, var(--primary-700) 0px, transparent 50%),
-    radial-gradient(at 80% 50%, var(--purple-500) 0px, transparent 50%),
-    radial-gradient(at 0% 100%, var(--primary-800) 0px, transparent 50%),
+    radial-gradient(ellipse at 20% 0%, rgba(16, 185, 129, 0.25) 0px, transparent 50%),
+    radial-gradient(ellipse at 80% 20%, rgba(251, 191, 36, 0.2) 0px, transparent 50%),
+    radial-gradient(ellipse at 0% 80%, rgba(16, 185, 129, 0.15) 0px, transparent 50%),
+    radial-gradient(ellipse at 100% 100%, rgba(245, 158, 11, 0.15) 0px, transparent 50%),
     var(--bg-primary);
 }
 
 .gradient-primary {
-  background: linear-gradient(135deg, var(--primary-500), var(--purple-500));
+  background: linear-gradient(135deg, var(--primary-500), var(--primary-600));
+}
+
+.gradient-gold {
+  background: linear-gradient(135deg, var(--gold-500), var(--gold-400));
 }
 
 .gradient-success {
@@ -415,7 +426,14 @@ a:hover {
 }
 
 .gradient-text {
-  background: linear-gradient(135deg, var(--primary-400), var(--purple-400));
+  background: linear-gradient(135deg, var(--primary-400), var(--gold-400));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.gradient-text-gold {
+  background: linear-gradient(135deg, var(--gold-400), var(--gold-500));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
