@@ -1,0 +1,238 @@
+"""
+Data Collector - Background service to capture market price snapshots.
+Stores historical data for strategy backtesting and analysis.
+"""
+import threading
+import time
+from datetime import datetime
+from typing import Optional
+
+from .database import get_cursor, is_configured
+
+
+class DataCollector:
+    """Background collector that captures market snapshots at regular intervals."""
+
+    def __init__(self, get_markets_func, collection_interval: int = 300):
+        """
+        Initialize the data collector.
+
+        Args:
+            get_markets_func: Function to fetch current markets
+            collection_interval: Seconds between collections (default 5 min)
+        """
+        self.get_markets = get_markets_func
+        self.collection_interval = collection_interval
+        self.running = False
+        self.thread: Optional[threading.Thread] = None
+        self.last_collection: Optional[datetime] = None
+        self.total_snapshots = 0
+        self.errors = 0
+
+    def start(self):
+        """Start background collection thread."""
+        if not is_configured():
+            print("[DataCollector] Database not configured, skipping start")
+            return False
+
+        if self.running:
+            print("[DataCollector] Already running")
+            return True
+
+        self.running = True
+        self.thread = threading.Thread(target=self._collection_loop, daemon=True)
+        self.thread.start()
+        print(f"[DataCollector] Started - collecting every {self.collection_interval}s")
+        return True
+
+    def stop(self):
+        """Stop the collector."""
+        self.running = False
+        print("[DataCollector] Stopped")
+
+    def _collection_loop(self):
+        """Main collection loop."""
+        # Initial delay to let server start
+        time.sleep(10)
+
+        while self.running:
+            try:
+                self._collect_snapshot()
+            except Exception as e:
+                self.errors += 1
+                print(f"[DataCollector] Error: {e}")
+
+            time.sleep(self.collection_interval)
+
+    def _collect_snapshot(self):
+        """Collect current prices for all markets."""
+        markets = self.get_markets()
+
+        if not markets:
+            print("[DataCollector] No markets to collect")
+            return
+
+        with get_cursor() as cur:
+            if cur is None:
+                print("[DataCollector] No database connection")
+                return
+
+            now = datetime.utcnow()
+            collected = 0
+
+            for market in markets:
+                ticker = market.get('id') or market.get('ticker')
+                if not ticker:
+                    continue
+
+                # Upsert market metadata
+                cur.execute("""
+                    INSERT INTO markets (ticker, title, category, event_ticker, market_type, expiration_time, updated_at)
+                    VALUES (%s, %s, %s, %s, %s, %s, NOW())
+                    ON CONFLICT (ticker) DO UPDATE SET
+                        title = EXCLUDED.title,
+                        category = EXCLUDED.category,
+                        event_ticker = EXCLUDED.event_ticker,
+                        market_type = EXCLUDED.market_type,
+                        expiration_time = EXCLUDED.expiration_time,
+                        updated_at = NOW()
+                """, (
+                    ticker,
+                    market.get('title', ''),
+                    market.get('category', ''),
+                    market.get('eventTicker', ''),
+                    market.get('marketType', 'binary'),
+                    market.get('expiresAt')
+                ))
+
+                # Insert price snapshot
+                cur.execute("""
+                    INSERT INTO price_history (time, ticker, yes_price, no_price, volume, open_interest)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                """, (
+                    now,
+                    ticker,
+                    market.get('yesPrice', 0),
+                    market.get('noPrice', 0),
+                    market.get('volume', 0),
+                    market.get('openInterest', 0)
+                ))
+
+                collected += 1
+
+            self.total_snapshots += collected
+            self.last_collection = now
+            print(f"[DataCollector] Collected {collected} market snapshots")
+
+    def get_status(self) -> dict:
+        """Get collector status."""
+        return {
+            'running': self.running,
+            'collection_interval': self.collection_interval,
+            'last_collection': self.last_collection.isoformat() if self.last_collection else None,
+            'total_snapshots': self.total_snapshots,
+            'errors': self.errors,
+            'database_configured': is_configured()
+        }
+
+
+def get_price_history(ticker: str, hours: int = 24) -> list:
+    """
+    Get price history for a market.
+
+    Args:
+        ticker: Market ticker
+        hours: Number of hours of history to fetch
+
+    Returns:
+        List of price snapshots
+    """
+    with get_cursor(dict_cursor=True) as cur:
+        if cur is None:
+            return []
+
+        cur.execute("""
+            SELECT time, yes_price, no_price, volume, open_interest
+            FROM price_history
+            WHERE ticker = %s
+              AND time > NOW() - INTERVAL '%s hours'
+            ORDER BY time ASC
+        """, (ticker, hours))
+
+        return cur.fetchall()
+
+
+def get_ohlcv_candles(ticker: str, interval_minutes: int = 60, limit: int = 100) -> list:
+    """
+    Generate OHLCV candles from price snapshots.
+
+    Args:
+        ticker: Market ticker
+        interval_minutes: Candle interval in minutes
+        limit: Maximum candles to return
+
+    Returns:
+        List of OHLCV candles
+    """
+    with get_cursor(dict_cursor=True) as cur:
+        if cur is None:
+            return []
+
+        # Use time_bucket if available (TimescaleDB), otherwise manual bucketing
+        cur.execute("""
+            SELECT
+                date_trunc('hour', time) +
+                    (EXTRACT(minute FROM time)::int / %s * %s) * INTERVAL '1 minute' AS bucket,
+                MIN(yes_price) FILTER (WHERE yes_price IS NOT NULL) AS low,
+                MAX(yes_price) FILTER (WHERE yes_price IS NOT NULL) AS high,
+                (array_agg(yes_price ORDER BY time ASC))[1] AS open,
+                (array_agg(yes_price ORDER BY time DESC))[1] AS close,
+                SUM(volume) AS volume
+            FROM price_history
+            WHERE ticker = %s
+              AND time > NOW() - INTERVAL '%s minutes'
+            GROUP BY bucket
+            ORDER BY bucket DESC
+            LIMIT %s
+        """, (interval_minutes, interval_minutes, ticker, interval_minutes * limit, limit))
+
+        rows = cur.fetchall()
+
+        # Convert to OHLCV format
+        candles = []
+        for row in reversed(rows):  # Reverse to get chronological order
+            if row['open'] is not None:
+                candles.append({
+                    'date': row['bucket'].isoformat() if row['bucket'] else None,
+                    'open': float(row['open']),
+                    'high': float(row['high']),
+                    'low': float(row['low']),
+                    'close': float(row['close']),
+                    'volume': int(row['volume'] or 0)
+                })
+
+        return candles
+
+
+def get_market_stats() -> dict:
+    """Get database statistics."""
+    with get_cursor(dict_cursor=True) as cur:
+        if cur is None:
+            return {'error': 'No database connection'}
+
+        # Get counts
+        cur.execute("SELECT COUNT(DISTINCT ticker) as markets FROM price_history")
+        market_count = cur.fetchone()['markets']
+
+        cur.execute("SELECT COUNT(*) as snapshots FROM price_history")
+        snapshot_count = cur.fetchone()['snapshots']
+
+        cur.execute("SELECT MIN(time) as oldest, MAX(time) as newest FROM price_history")
+        time_range = cur.fetchone()
+
+        return {
+            'markets_tracked': market_count,
+            'total_snapshots': snapshot_count,
+            'oldest_data': time_range['oldest'].isoformat() if time_range['oldest'] else None,
+            'newest_data': time_range['newest'].isoformat() if time_range['newest'] else None
+        }

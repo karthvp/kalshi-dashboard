@@ -25,7 +25,9 @@
       "Bash(lsof:*)",
       "WebSearch",
       "WebFetch(domain:docs.kalshi.com)",
-      "Bash(node:*)"
+      "Bash(node:*)",
+      "Bash(python -c:*)",
+      "Bash(env)"
     ]
   }
 }

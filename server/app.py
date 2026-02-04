@@ -1,6 +1,7 @@
 """
 Flask API Server for Live Strategy Visualization
 Connects to Kalshi API and serves market data + strategy signals
+Includes background data collection and Telegram alerts
 """
 import sys
 import os
@@ -18,8 +19,41 @@ import time
 
 from backtester.kalshi_api import KalshiClient, transform_to_ohlcv, transform_market_data
 
+# Import new modules for database and alerts
+try:
+    from server.database import init_schema, test_connection, is_configured as db_configured
+    from server.data_collector import DataCollector, get_price_history, get_ohlcv_candles, get_market_stats
+    from server.notifications import TelegramNotifier
+    from server.alert_manager import AlertManager, MarketScanner
+except ImportError:
+    # Handle relative imports when running directly
+    from database import init_schema, test_connection, is_configured as db_configured
+    from data_collector import DataCollector, get_price_history, get_ohlcv_candles, get_market_stats
+    from notifications import TelegramNotifier
+    from alert_manager import AlertManager, MarketScanner
+
 app = Flask(__name__, static_folder=PROJECT_ROOT)
 CORS(app)
+
+# ============================================
+# Initialize Services
+# ============================================
+
+# Initialize database schema (if configured)
+if db_configured():
+    print("[Server] Database configured, initializing schema...")
+    init_schema()
+
+# Initialize Telegram notifier
+telegram_notifier = TelegramNotifier()
+
+# Alert manager (handles signal processing and notifications)
+alert_manager = AlertManager(telegram_notifier, min_confidence=0.7)
+
+# These will be initialized after app starts (need get_cached_markets)
+data_collector = None
+market_scanner = None
+services_started = False
 
 # Initialize Kalshi API client
 api = None
@@ -786,6 +820,216 @@ def generate_strategy_signals(strategy_id: str, ohlcv: list) -> dict:
 
 
 # ============================================
+# Alert & Scanner API Routes
+# ============================================
+
+@app.route('/api/alerts')
+def api_get_alerts():
+    """Get recent alerts."""
+    limit = request.args.get('limit', 50, type=int)
+    return jsonify({
+        'success': True,
+        'alerts': alert_manager.get_recent_alerts(limit),
+        'status': alert_manager.get_status()
+    })
+
+
+@app.route('/api/alerts/test')
+def api_test_alert():
+    """Send test alert to verify Telegram setup."""
+    success, message = telegram_notifier.send_test()
+    return jsonify({
+        'success': success,
+        'message': message
+    })
+
+
+@app.route('/api/scanner/status')
+def api_scanner_status():
+    """Get scanner and collector status."""
+    return jsonify({
+        'success': True,
+        'scanner': market_scanner.get_status() if market_scanner else {'running': False},
+        'collector': data_collector.get_status() if data_collector else {'running': False},
+        'alerts': alert_manager.get_status(),
+        'telegram': telegram_notifier.get_status(),
+        'database': {
+            'configured': db_configured(),
+            'connection': test_connection() if db_configured() else (False, 'Not configured')
+        }
+    })
+
+
+@app.route('/api/scanner/start', methods=['POST'])
+def api_start_scanner():
+    """Start the background scanner."""
+    global market_scanner, data_collector, services_started
+
+    if not services_started:
+        _start_services()
+
+    if market_scanner:
+        market_scanner.start()
+    if data_collector:
+        data_collector.start()
+
+    return jsonify({
+        'success': True,
+        'scanner_running': market_scanner.running if market_scanner else False,
+        'collector_running': data_collector.running if data_collector else False
+    })
+
+
+@app.route('/api/scanner/stop', methods=['POST'])
+def api_stop_scanner():
+    """Stop the background scanner."""
+    if market_scanner:
+        market_scanner.stop()
+    if data_collector:
+        data_collector.stop()
+
+    return jsonify({
+        'success': True,
+        'scanner_running': False,
+        'collector_running': False
+    })
+
+
+@app.route('/api/database/stats')
+def api_database_stats():
+    """Get database statistics."""
+    if not db_configured():
+        return jsonify({
+            'success': False,
+            'error': 'Database not configured. Set DATABASE_URL environment variable.'
+        })
+
+    try:
+        stats = get_market_stats()
+        return jsonify({
+            'success': True,
+            'stats': stats
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        })
+
+
+@app.route('/api/database/history/<ticker>')
+def api_get_history(ticker):
+    """Get price history from database."""
+    if not db_configured():
+        return jsonify({
+            'success': False,
+            'error': 'Database not configured'
+        })
+
+    hours = request.args.get('hours', 24, type=int)
+    try:
+        history = get_price_history(ticker, hours)
+        return jsonify({
+            'success': True,
+            'ticker': ticker,
+            'history': history,
+            'count': len(history)
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        })
+
+
+@app.route('/api/database/ohlcv/<ticker>')
+def api_get_db_ohlcv(ticker):
+    """Get OHLCV candles from database."""
+    if not db_configured():
+        return jsonify({
+            'success': False,
+            'error': 'Database not configured'
+        })
+
+    interval = request.args.get('interval', 60, type=int)
+    limit = request.args.get('limit', 100, type=int)
+
+    try:
+        candles = get_ohlcv_candles(ticker, interval, limit)
+        return jsonify({
+            'success': True,
+            'ticker': ticker,
+            'interval_minutes': interval,
+            'candles': candles,
+            'count': len(candles)
+        })
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        })
+
+
+def _get_market_ohlcv(ticker):
+    """Helper to get OHLCV data for a market (used by scanner)."""
+    if ticker.startswith('DEMO-'):
+        demo_markets = {m['ticker']: m for m in get_demo_markets()}
+        market = demo_markets.get(ticker)
+        if market:
+            base_price = market.get('yesPrice', 0.50)
+            return generate_demo_ohlcv(base_price, seed=hash(ticker))
+        return []
+
+    # Try database first (if we have historical data)
+    if db_configured():
+        candles = get_ohlcv_candles(ticker, interval_minutes=15, limit=100)
+        if candles and len(candles) >= 20:
+            return candles
+
+    # Fall back to API
+    client = get_api()
+    if not client:
+        return []
+
+    try:
+        history = client.get_market_history(ticker, limit=100)
+        return transform_to_ohlcv(history)
+    except Exception:
+        return []
+
+
+def _start_services():
+    """Initialize and start background services."""
+    global data_collector, market_scanner, services_started
+
+    if services_started:
+        return
+
+    # Initialize data collector
+    data_collector = DataCollector(get_cached_markets, collection_interval=300)
+
+    # Initialize market scanner
+    market_scanner = MarketScanner(
+        alert_manager=alert_manager,
+        get_markets_func=get_cached_markets,
+        generate_signals_func=generate_strategy_signals,
+        get_ohlcv_func=_get_market_ohlcv,
+        scan_interval=300
+    )
+
+    # Auto-start if database or telegram is configured
+    if db_configured():
+        data_collector.start()
+        print("[Server] Data collector started (database configured)")
+
+    if telegram_notifier.enabled:
+        market_scanner.start()
+        print("[Server] Market scanner started (Telegram configured)")
+
+    services_started = True
+
+
+# ============================================
 # Static File Serving
 # ============================================
 
@@ -833,4 +1077,20 @@ if __name__ == '__main__':
     print("  GET /api/market/<ticker> - Market details + history")
     print("  GET /api/signals/<ticker>/<strategy> - Strategy signals")
     print("  GET /api/health - Health check")
+    print("  GET /api/alerts - Recent alerts")
+    print("  GET /api/alerts/test - Send test Telegram alert")
+    print("  GET /api/scanner/status - Scanner & collector status")
+    print("  POST /api/scanner/start - Start background services")
+    print("  POST /api/scanner/stop - Stop background services")
+    print("  GET /api/database/stats - Database statistics")
+    print("  GET /api/database/history/<ticker> - Price history from DB")
+    print("")
+    print("[Server] Environment variables:")
+    print(f"  DATABASE_URL: {'configured' if db_configured() else 'not set'}")
+    print(f"  TELEGRAM_BOT_TOKEN: {'configured' if telegram_notifier.enabled else 'not set'}")
+    print(f"  TELEGRAM_CHAT_ID: {'configured' if telegram_notifier.enabled else 'not set'}")
+
+    # Start background services
+    _start_services()
+
     app.run(host='0.0.0.0', port=port, debug=True)
