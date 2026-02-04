@@ -137,6 +137,25 @@
       </p>
     </section>
 
+    <!-- Demo Data Banner -->
+    <section class="container mb-4" x-show="usingDemoData" x-cloak>
+      <div class="card animate-fade-in-up" style="background: linear-gradient(135deg, var(--amber-500) 0%, var(--orange-500) 100%); border: none;">
+        <div class="card-body py-3">
+          <div class="flex items-center gap-3 text-white">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+            <div>
+              <div class="font-semibold">Demo Mode</div>
+              <div class="text-sm opacity-90">Using simulated data. No active markets available from Kalshi API.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Controls -->
     <section class="container mb-6">
       <div class="card animate-fade-in-up stagger-2">
@@ -152,8 +171,8 @@
                 :disabled="loading || markets.length === 0"
               >
                 <option value="">-- Select a market --</option>
-                <template x-for="market in markets" :key="market.id">
-                  <option :value="market.id" x-text="market.title + ' (' + (market.yesPrice * 100).toFixed(0) + '¢)'"></option>
+                <template x-for="market in markets" :key="market.ticker || market.id">
+                  <option :value="market.ticker || market.id" x-text="market.title + ' (' + ((market.yesPrice || 0) * 100).toFixed(0) + '¢)'"></option>
                 </template>
               </select>
             </div>
@@ -241,7 +260,7 @@
             <!-- Current Price -->
             <div class="kpi-card">
               <div class="kpi-label">Current Price</div>
-              <div class="kpi-value font-mono" x-text="formatPrice(marketData.market?.yesPrice)"></div>
+              <div class="kpi-value font-mono" x-text="formatPrice(marketData.yesPrice)"></div>
             </div>
 
             <!-- Signal -->
@@ -282,7 +301,7 @@
           <div class="card animate-fade-in-up">
             <div class="card-header flex justify-between items-center">
               <div>
-                <h2 class="text-xl font-semibold" x-text="marketData.market?.title || 'Price Chart'"></h2>
+                <h2 class="text-xl font-semibold" x-text="marketData.title || 'Price Chart'"></h2>
                 <p class="text-sm text-muted" x-text="selectedStrategyData?.name ? 'Strategy: ' + selectedStrategyData.name : 'No strategy selected'"></p>
               </div>
               <div class="flex gap-4 text-sm">
@@ -340,10 +359,29 @@
         </section>
 
         <!-- No Signals -->
-        <section class="container mb-8" x-show="selectedStrategy && signals.length === 0 && !loading">
+        <section class="container mb-8" x-show="selectedStrategy && signals.length === 0 && !loading && !noDataForMarket">
           <div class="card">
             <div class="card-body text-center py-8">
               <p class="text-muted">No signals generated yet. The strategy is monitoring the market...</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- No Data For Market Warning -->
+        <section class="container mb-8" x-show="noDataForMarket && !loading">
+          <div class="card" style="border-color: var(--amber-500);">
+            <div class="card-body">
+              <div class="flex items-center gap-3 text-warning">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="12" y1="8" x2="12" y2="12"/>
+                  <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+                <div>
+                  <div class="font-semibold">Limited Data Available</div>
+                  <div class="text-sm text-muted" x-text="metrics.message || 'This market has limited or no trading activity. Try selecting a different market.'"></div>
+                </div>
+              </div>
             </div>
           </div>
         </section>

@@ -567,6 +567,8 @@ document.addEventListener('alpine:init', () => {
     lastRefresh: null,
     isConnected: false,
     chart: null,
+    usingDemoData: false,
+    noDataForMarket: false,
 
     async init() {
       console.log('[Live] Initializing...');
@@ -606,21 +608,57 @@ document.addEventListener('alpine:init', () => {
     async loadMarkets() {
       try {
         this.loading = true;
+        this.error = null;
         const res = await fetch('/api/markets');
         const data = await res.json();
 
         if (data.success) {
           this.markets = data.markets || [];
+          this.usingDemoData = data.isDemo || false;
+
+          // Check if all markets have no price data (fallback scenario)
+          const hasActiveMarket = this.markets.some(m =>
+            (m.yesPrice && m.yesPrice > 0) || (m.volume && m.volume > 0)
+          );
+
+          if (!hasActiveMarket && window.ACTIVE_MARKETS && window.ACTIVE_MARKETS.length > 0) {
+            console.log('[Live] No active markets from API, using embedded demo data');
+            this.markets = window.ACTIVE_MARKETS.map(m => ({
+              ...m,
+              ticker: m.id,
+              isDemo: true
+            }));
+            this.usingDemoData = true;
+          }
+
           // Auto-select first market if none selected
           if (!this.selectedMarket && this.markets.length > 0) {
-            this.selectedMarket = this.markets[0].ticker;
+            this.selectedMarket = this.markets[0].ticker || this.markets[0].id;
             await this.loadMarketData();
+          }
+
+          if (this.usingDemoData) {
+            console.log('[Live] Using demo data - no active markets available from Kalshi API');
           }
         } else {
           this.error = data.error || 'Failed to load markets';
         }
       } catch (e) {
-        this.error = 'Failed to connect to API server. Make sure the Flask server is running.';
+        // Fallback to embedded data on network error
+        if (window.ACTIVE_MARKETS && window.ACTIVE_MARKETS.length > 0) {
+          console.log('[Live] API unavailable, using embedded demo data');
+          this.markets = window.ACTIVE_MARKETS.map(m => ({
+            ...m,
+            ticker: m.id,
+            isDemo: true
+          }));
+          this.usingDemoData = true;
+          if (this.markets.length > 0) {
+            this.selectedMarket = this.markets[0].ticker;
+          }
+        } else {
+          this.error = 'Failed to connect to API server. Make sure the Flask server is running.';
+        }
         console.error('[Live] Error loading markets:', e);
       } finally {
         this.loading = false;
@@ -630,19 +668,39 @@ document.addEventListener('alpine:init', () => {
     async loadMarketData() {
       if (!this.selectedMarket) return;
 
+      this.noDataForMarket = false;
+
       try {
         const res = await fetch(`/api/market/${this.selectedMarket}`);
         const data = await res.json();
 
         if (data.success) {
           this.marketData = data.market;
-          this.updateChart(data.history);
-          // Load signals if strategy is selected
-          if (this.selectedStrategy) {
-            await this.loadSignals();
+
+          // Check if we got history data
+          const history = data.history || [];
+          if (history.length === 0) {
+            this.noDataForMarket = true;
+            console.warn('[Live] No price history for market:', this.selectedMarket);
           }
+
+          this.updateChart(history);
+
+          // Load signals if strategy is selected and we have data
+          if (this.selectedStrategy && history.length > 0) {
+            await this.loadSignals();
+          } else if (history.length === 0) {
+            // Clear signals when no data
+            this.signals = [];
+            this.position = null;
+            this.metrics = { message: 'No price history available for this market' };
+          }
+        } else {
+          this.noDataForMarket = true;
+          console.error('[Live] Failed to load market data:', data.error);
         }
       } catch (e) {
+        this.noDataForMarket = true;
         console.error('[Live] Error loading market data:', e);
       }
 

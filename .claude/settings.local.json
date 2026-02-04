@@ -18,7 +18,8 @@
       "Bash(pgrep:*)",
       "Bash(curl:*)",
       "Bash(python3:*)",
-      "Bash(pkill:*)"
+      "Bash(pkill:*)",
+      "Bash(python -m py_compile:*)"
     ]
   }
 }

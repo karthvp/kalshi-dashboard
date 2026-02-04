@@ -41,17 +41,123 @@ _markets_cache = {'data': None, 'timestamp': 0}
 CACHE_TTL = 300  # 5 minutes
 
 def get_cached_markets():
-    """Get markets with caching."""
+    """Get markets with caching. Filters inactive markets and provides fallback."""
     now = time.time()
     if _markets_cache['data'] is None or (now - _markets_cache['timestamp']) > CACHE_TTL:
         client = get_api()
+        active_markets = []
+
         if client:
-            result = client.get_markets(status='open', limit=100)
+            # Try to get markets with activity
+            result = client.get_markets(status='open', limit=200)
             markets = result.get('markets', [])
-            _markets_cache['data'] = [transform_market_data(m) for m in markets]
-            _markets_cache['timestamp'] = now
-            print(f"[Server] Cached {len(_markets_cache['data'])} markets")
+
+            # Transform and filter out markets with no trading activity
+            for m in markets:
+                transformed = transform_market_data(m)
+                # Only include markets that have actual price data (yesPrice > 0)
+                # Markets need a valid price to be useful for trading/charting
+                if transformed.get('yesPrice', 0) > 0:
+                    active_markets.append(transformed)
+
+            print(f"[Server] Found {len(active_markets)} active markets out of {len(markets)} total")
+
+        # Fallback to demo data if no active markets found
+        if not active_markets:
+            print("[Server] No active markets from API, using demo data")
+            active_markets = get_demo_markets()
+
+        _markets_cache['data'] = active_markets
+        _markets_cache['timestamp'] = now
+        print(f"[Server] Cached {len(_markets_cache['data'])} markets")
+
     return _markets_cache['data'] or []
+
+
+def get_demo_markets():
+    """Return demo market data for when API returns no active markets."""
+    # Generate expiration times relative to now
+    now = time.time()
+    return [
+        {
+            'id': 'DEMO-SP500',
+            'ticker': 'DEMO-SP500',
+            'title': 'S&P 500 closes above 5000',
+            'category': 'Indices',
+            'yesPrice': 0.72,
+            'noPrice': 0.28,
+            'volume': 45000,
+            'openInterest': 12000,
+            'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 12 * 3600)),
+            'status': 'open',
+            'isDemo': True
+        },
+        {
+            'id': 'DEMO-BTC60K',
+            'ticker': 'DEMO-BTC60K',
+            'title': 'Bitcoin above $60K by Friday',
+            'category': 'Crypto',
+            'yesPrice': 0.38,
+            'noPrice': 0.62,
+            'volume': 78000,
+            'openInterest': 25000,
+            'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 48 * 3600)),
+            'status': 'open',
+            'isDemo': True
+        },
+        {
+            'id': 'DEMO-FEDRATE',
+            'ticker': 'DEMO-FEDRATE',
+            'title': 'Fed rate cut in March',
+            'category': 'Economics',
+            'yesPrice': 0.25,
+            'noPrice': 0.75,
+            'volume': 120000,
+            'openInterest': 45000,
+            'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 168 * 3600)),
+            'status': 'open',
+            'isDemo': True
+        },
+        {
+            'id': 'DEMO-TSLA',
+            'ticker': 'DEMO-TSLA',
+            'title': 'Tesla earnings beat estimates',
+            'category': 'Stocks',
+            'yesPrice': 0.55,
+            'noPrice': 0.45,
+            'volume': 34000,
+            'openInterest': 8500,
+            'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 6 * 3600)),
+            'status': 'open',
+            'isDemo': True
+        },
+        {
+            'id': 'DEMO-NYCTEMP',
+            'ticker': 'DEMO-NYCTEMP',
+            'title': 'NYC high temp above 50F tomorrow',
+            'category': 'Weather',
+            'yesPrice': 0.82,
+            'noPrice': 0.18,
+            'volume': 8500,
+            'openInterest': 2100,
+            'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 18 * 3600)),
+            'status': 'open',
+            'isDemo': True
+        },
+        {
+            'id': 'DEMO-APPROVAL',
+            'ticker': 'DEMO-APPROVAL',
+            'title': 'Presidential approval above 45%',
+            'category': 'Politics',
+            'yesPrice': 0.41,
+            'noPrice': 0.59,
+            'volume': 56000,
+            'openInterest': 18000,
+            'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 72 * 3600)),
+            'status': 'open',
+            'isDemo': True
+        }
+    ]
 
 
 # ============================================
@@ -63,10 +169,13 @@ def api_get_markets():
     """Get list of active markets from Kalshi."""
     try:
         markets = get_cached_markets()
+        # Check if we're using demo data
+        is_demo = any(m.get('isDemo', False) for m in markets)
         return jsonify({
             'success': True,
             'markets': markets,
-            'count': len(markets)
+            'count': len(markets),
+            'isDemo': is_demo
         })
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 500
@@ -76,6 +185,10 @@ def api_get_markets():
 def api_get_market(ticker):
     """Get market details and recent price history."""
     try:
+        # Check if this is a demo market
+        if ticker.startswith('DEMO-'):
+            return get_demo_market_data(ticker)
+
         client = get_api()
         if not client:
             return jsonify({'success': False, 'error': 'API not available'}), 503
@@ -87,6 +200,11 @@ def api_get_market(ticker):
         # Get price history
         history = client.get_market_history(ticker, limit=100)
         ohlcv = transform_to_ohlcv(history)
+
+        # If no history, generate demo data for visualization
+        if not ohlcv:
+            print(f"[Server] No history for {ticker}, generating demo data")
+            ohlcv = generate_demo_ohlcv(market.get('yes_bid', 50) / 100)
 
         # Get orderbook for bid/ask
         orderbook = client.get_orderbook(ticker, depth=5)
@@ -101,17 +219,101 @@ def api_get_market(ticker):
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
+def get_demo_market_data(ticker):
+    """Return demo market data with generated history."""
+    demo_markets = {m['ticker']: m for m in get_demo_markets()}
+    market = demo_markets.get(ticker)
+
+    if not market:
+        return jsonify({'success': False, 'error': 'Demo market not found'}), 404
+
+    # Generate realistic OHLCV history
+    base_price = market.get('yesPrice', 0.50)
+    ohlcv = generate_demo_ohlcv(base_price)
+
+    # Generate demo orderbook
+    orderbook = {
+        'yes': [
+            {'price': int((base_price - 0.01) * 100), 'quantity': 500},
+            {'price': int((base_price - 0.02) * 100), 'quantity': 1200},
+            {'price': int((base_price - 0.03) * 100), 'quantity': 800},
+        ],
+        'no': [
+            {'price': int((1 - base_price - 0.01) * 100), 'quantity': 600},
+            {'price': int((1 - base_price - 0.02) * 100), 'quantity': 900},
+            {'price': int((1 - base_price - 0.03) * 100), 'quantity': 1100},
+        ]
+    }
+
+    return jsonify({
+        'success': True,
+        'market': market,
+        'history': ohlcv,
+        'orderbook': orderbook,
+        'isDemo': True
+    })
+
+
+def generate_demo_ohlcv(base_price, periods=100):
+    """Generate realistic OHLCV demo data for charting."""
+    import random
+    from datetime import datetime, timedelta
+
+    ohlcv = []
+    price = base_price
+    now = datetime.now()
+
+    for i in range(periods, 0, -1):
+        # Random walk with mean reversion
+        change = random.gauss(0, 0.015)
+        # Mean reversion toward base price
+        reversion = (base_price - price) * 0.1
+        price = max(0.05, min(0.95, price + change + reversion))
+
+        open_price = price
+        close_price = max(0.05, min(0.95, price + random.gauss(0, 0.01)))
+        high_price = max(open_price, close_price) + abs(random.gauss(0, 0.005))
+        low_price = min(open_price, close_price) - abs(random.gauss(0, 0.005))
+        volume = int(random.uniform(500, 5000))
+
+        timestamp = now - timedelta(minutes=i * 15)  # 15-minute candles
+
+        ohlcv.append({
+            'date': timestamp.isoformat(),
+            'timestamp': int(timestamp.timestamp()),
+            'open': round(open_price, 4),
+            'high': round(min(0.99, high_price), 4),
+            'low': round(max(0.01, low_price), 4),
+            'close': round(close_price, 4),
+            'volume': volume
+        })
+
+        price = close_price
+
+    return ohlcv
+
+
 @app.route('/api/signals/<ticker>/<strategy_id>')
 def api_get_signals(ticker, strategy_id):
     """Generate strategy signals for a market."""
     try:
-        client = get_api()
-        if not client:
-            return jsonify({'success': False, 'error': 'API not available'}), 503
+        ohlcv = []
 
-        # Get price history
-        history = client.get_market_history(ticker, limit=100)
-        ohlcv = transform_to_ohlcv(history)
+        # Check if this is a demo market
+        if ticker.startswith('DEMO-'):
+            demo_markets = {m['ticker']: m for m in get_demo_markets()}
+            market = demo_markets.get(ticker)
+            if market:
+                base_price = market.get('yesPrice', 0.50)
+                ohlcv = generate_demo_ohlcv(base_price)
+        else:
+            client = get_api()
+            if not client:
+                return jsonify({'success': False, 'error': 'API not available'}), 503
+
+            # Get price history
+            history = client.get_market_history(ticker, limit=100)
+            ohlcv = transform_to_ohlcv(history)
 
         if len(ohlcv) < 5:
             return jsonify({

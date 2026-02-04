@@ -311,8 +311,10 @@ def transform_to_ohlcv(history: List[Dict]) -> List[Dict]:
 
 def transform_market_data(market: Dict) -> Dict:
     """Transform Kalshi market data to dashboard format."""
+    ticker = market.get('ticker', '')
     return {
-        'id': market.get('ticker', ''),
+        'id': ticker,
+        'ticker': ticker,  # Include both for frontend compatibility
         'title': market.get('title', ''),
         'subtitle': market.get('subtitle', ''),
         'category': market.get('category', market.get('series_ticker', '')),
