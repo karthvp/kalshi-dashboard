@@ -273,7 +273,19 @@ document.addEventListener('alpine:init', () => {
 
   // Backtests Page Component
   Alpine.data('backtests', () => ({
-    metrics: {},
+    metrics: {
+      totalReturn: 0,
+      winRate: 0,
+      totalTrades: 0,
+      profitFactor: 0,
+      sharpeRatio: 0,
+      maxDrawdown: 0,
+      avgWin: 0,
+      avgLoss: 0,
+      largestWin: 0,
+      largestLoss: 0,
+      avgHoldingPeriod: '-'
+    },
     trades: [],
     equityData: [],
     strategies: [],
@@ -286,24 +298,94 @@ document.addEventListener('alpine:init', () => {
       console.log('[Backtests] Initializing with embedded data...');
 
       // Use embedded data directly
-      this.metrics = window.LATEST_RESULTS || {};
       this.trades = window.TRADES_DATA || [];
       this.strategies = window.STRATEGIES_DATA || [];
       this.equityData = window.EQUITY_DATA || {};
-      this.exitReasons = this.calculateExitReasons();
       this.loaded = true;
 
-      // Set default selected strategy
-      if (this.strategies.length > 0) {
+      // Set default selected strategy (check URL param first)
+      const urlParams = new URLSearchParams(window.location.search);
+      const strategyParam = urlParams.get('strategy');
+
+      if (strategyParam && this.strategies.find(s => s.id === strategyParam)) {
+        this.selectedStrategy = strategyParam;
+      } else if (this.strategies.length > 0) {
         this.selectedStrategy = this.strategies[0].id;
       }
+
+      // Update metrics for selected strategy
+      this.updateMetrics();
+      this.exitReasons = this.calculateExitReasons();
 
       console.log('[Backtests] Loaded', this.trades.length, 'trades');
     },
 
+    updateMetrics() {
+      const strategy = this.selectedStrategyData;
+      const trades = this.filteredTrades;
+
+      // Strategy-level metrics
+      this.metrics.totalReturn = strategy.totalReturn || 0;
+      this.metrics.winRate = strategy.winRate || 0;
+      this.metrics.totalTrades = strategy.totalTrades || 0;
+      this.metrics.profitFactor = strategy.profitFactor || 0;
+      this.metrics.sharpeRatio = strategy.sharpeRatio || 0;
+      this.metrics.maxDrawdown = strategy.maxDrawdown || 0;
+
+      // Trade-level stats
+      const tradeStats = this.calculateTradeStats(trades);
+      this.metrics.avgWin = tradeStats.avgWin;
+      this.metrics.avgLoss = tradeStats.avgLoss;
+      this.metrics.largestWin = tradeStats.largestWin;
+      this.metrics.largestLoss = tradeStats.largestLoss;
+      this.metrics.avgHoldingPeriod = tradeStats.avgHoldingPeriod;
+    },
+
+    calculateTradeStats(trades) {
+      if (!trades || trades.length === 0) {
+        return { avgWin: 0, avgLoss: 0, largestWin: 0, largestLoss: 0, avgHoldingPeriod: '-' };
+      }
+
+      const wins = trades.filter(t => t.pnl > 0);
+      const losses = trades.filter(t => t.pnl < 0);
+
+      const avgWin = wins.length > 0 ? wins.reduce((sum, t) => sum + t.pnl, 0) / wins.length : 0;
+      const avgLoss = losses.length > 0 ? losses.reduce((sum, t) => sum + t.pnl, 0) / losses.length : 0;
+      const largestWin = wins.length > 0 ? Math.max(...wins.map(t => t.pnl)) : 0;
+      const largestLoss = losses.length > 0 ? Math.min(...losses.map(t => t.pnl)) : 0;
+
+      // Calculate average holding period
+      let totalHoldingMs = 0;
+      let validTrades = 0;
+      trades.forEach(t => {
+        if (t.entryTime && t.exitTime) {
+          const holdingMs = new Date(t.exitTime) - new Date(t.entryTime);
+          if (holdingMs > 0) {
+            totalHoldingMs += holdingMs;
+            validTrades++;
+          }
+        }
+      });
+
+      let avgHoldingPeriod = '-';
+      if (validTrades > 0) {
+        const avgMs = totalHoldingMs / validTrades;
+        const hours = Math.floor(avgMs / (1000 * 60 * 60));
+        if (hours < 24) {
+          avgHoldingPeriod = `${hours}h`;
+        } else {
+          const days = Math.floor(hours / 24);
+          avgHoldingPeriod = `${days}d ${hours % 24}h`;
+        }
+      }
+
+      return { avgWin, avgLoss, largestWin, largestLoss, avgHoldingPeriod };
+    },
+
     calculateExitReasons() {
+      const trades = this.filteredTrades;
       const reasons = {};
-      this.trades.forEach(t => {
+      trades.forEach(t => {
         const reason = t.exitReason || 'Unknown';
         reasons[reason] = (reasons[reason] || 0) + 1;
       });
@@ -311,7 +393,7 @@ document.addEventListener('alpine:init', () => {
       return Object.entries(reasons).map(([reason, count]) => ({
         reason,
         count,
-        percentage: this.trades.length > 0 ? (count / this.trades.length * 100).toFixed(1) : 0
+        percentage: trades.length > 0 ? (count / trades.length * 100).toFixed(1) : 0
       }));
     },
 
@@ -326,6 +408,8 @@ document.addEventListener('alpine:init', () => {
 
     selectStrategy(id) {
       this.selectedStrategy = id;
+      this.updateMetrics();
+      this.exitReasons = this.calculateExitReasons();
     },
 
     selectTrade(id) {

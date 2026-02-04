@@ -213,12 +213,12 @@ const LATEST_RESULTS = {
 
 // Recommended markets (sample data)
 const RECOMMENDED_MARKETS = [
-  { id: 'KXECON-GDP', title: 'GDP Growth Q1', category: 'Economics', yesPrice: 0.62, volume: 15000 },
-  { id: 'KXPOL-APPROVAL', title: 'Presidential Approval', category: 'Politics', yesPrice: 0.48, volume: 25000 },
-  { id: 'KXWEATHER-TEMP', title: 'Above Average Temp', category: 'Weather', yesPrice: 0.55, volume: 8000 },
-  { id: 'KXCRYPTO-BTC', title: 'BTC Above 50K', category: 'Crypto', yesPrice: 0.42, volume: 45000 },
-  { id: 'KXINDEX-SP500', title: 'S&P 500 Up Week', category: 'Indices', yesPrice: 0.58, volume: 32000 },
-  { id: 'KXEARN-TECH', title: 'Tech Earnings Beat', category: 'Stocks', yesPrice: 0.65, volume: 12000 }
+  { id: 'KXECON-GDP', title: 'GDP Growth Q1', category: 'Economics', yesPrice: 0.62, volume: 15000, signalStrength: 'strong', recommendedStrategy: 'VWAP Reversion' },
+  { id: 'KXPOL-APPROVAL', title: 'Presidential Approval', category: 'Politics', yesPrice: 0.48, volume: 25000, signalStrength: 'moderate', recommendedStrategy: 'Mean Reversion' },
+  { id: 'KXWEATHER-TEMP', title: 'Above Average Temp', category: 'Weather', yesPrice: 0.55, volume: 8000, signalStrength: 'strong', recommendedStrategy: 'Scalping' },
+  { id: 'KXCRYPTO-BTC', title: 'BTC Above 50K', category: 'Crypto', yesPrice: 0.42, volume: 45000, signalStrength: 'strong', recommendedStrategy: 'Pairs Arbitrage' },
+  { id: 'KXINDEX-SP500', title: 'S&P 500 Up Week', category: 'Indices', yesPrice: 0.58, volume: 32000, signalStrength: 'moderate', recommendedStrategy: 'VWAP Reversion' },
+  { id: 'KXEARN-TECH', title: 'Tech Earnings Beat', category: 'Stocks', yesPrice: 0.65, volume: 12000, signalStrength: 'strong', recommendedStrategy: 'News Momentum' }
 ];
 
 // Active markets data
@@ -242,11 +242,16 @@ const EQUITY_DATA = {
 
 // Sample trades for trade log
 const TRADES_DATA = [
-  { id: 1, strategy_id: 'vwap-reversion', market_id: 'MKT-001', direction: 'long', entryPrice: 0.45, exitPrice: 0.52, pnl: 70, entryTime: new Date(Date.now() - 86400000).toISOString(), exitTime: new Date(Date.now() - 43200000).toISOString(), exitReason: 'Take Profit' },
-  { id: 2, strategy_id: 'pairs-arbitrage', market_id: 'MKT-002', direction: 'long', entryPrice: 0.35, exitPrice: 0.42, pnl: 70, entryTime: new Date(Date.now() - 172800000).toISOString(), exitTime: new Date(Date.now() - 86400000).toISOString(), exitReason: 'Take Profit' },
-  { id: 3, strategy_id: 'mean-reversion-bands', market_id: 'MKT-003', direction: 'short', entryPrice: 0.68, exitPrice: 0.62, pnl: 60, entryTime: new Date(Date.now() - 259200000).toISOString(), exitTime: new Date(Date.now() - 172800000).toISOString(), exitReason: 'Take Profit' },
-  { id: 4, strategy_id: 'vwap-reversion', market_id: 'MKT-004', direction: 'long', entryPrice: 0.52, exitPrice: 0.48, pnl: -40, entryTime: new Date(Date.now() - 345600000).toISOString(), exitTime: new Date(Date.now() - 259200000).toISOString(), exitReason: 'Stop Loss' },
-  { id: 5, strategy_id: 'scalping-spread', market_id: 'MKT-005', direction: 'long', entryPrice: 0.78, exitPrice: 0.82, pnl: 40, entryTime: new Date(Date.now() - 432000000).toISOString(), exitTime: new Date(Date.now() - 345600000).toISOString(), exitReason: 'Take Profit' }
+  { id: 1, strategy_id: 'vwap-reversion', strategy: 'VWAP Reversion', market: 'S&P 500 > 5000', direction: 'long', entryPrice: 0.45, exitPrice: 0.52, pnl: 70, entryTime: new Date(Date.now() - 86400000).toISOString(), exitTime: new Date(Date.now() - 43200000).toISOString(), exitReason: 'Take Profit' },
+  { id: 2, strategy_id: 'pairs-arbitrage', strategy: 'Pairs Arbitrage', market: 'BTC > $60K', direction: 'long', entryPrice: 0.35, exitPrice: 0.42, pnl: 70, entryTime: new Date(Date.now() - 172800000).toISOString(), exitTime: new Date(Date.now() - 86400000).toISOString(), exitReason: 'Take Profit' },
+  { id: 3, strategy_id: 'mean-reversion-bands', strategy: 'Bollinger Bands', market: 'Fed Rate Cut', direction: 'short', entryPrice: 0.68, exitPrice: 0.62, pnl: 60, entryTime: new Date(Date.now() - 259200000).toISOString(), exitTime: new Date(Date.now() - 172800000).toISOString(), exitReason: 'Take Profit' },
+  { id: 4, strategy_id: 'vwap-reversion', strategy: 'VWAP Reversion', market: 'Tesla Earnings', direction: 'long', entryPrice: 0.52, exitPrice: 0.48, pnl: -40, entryTime: new Date(Date.now() - 345600000).toISOString(), exitTime: new Date(Date.now() - 259200000).toISOString(), exitReason: 'Stop Loss' },
+  { id: 5, strategy_id: 'scalping-spread', strategy: 'Scalping Spread', market: 'NYC Temp > 50F', direction: 'long', entryPrice: 0.78, exitPrice: 0.82, pnl: 40, entryTime: new Date(Date.now() - 432000000).toISOString(), exitTime: new Date(Date.now() - 345600000).toISOString(), exitReason: 'Take Profit' },
+  { id: 6, strategy_id: 'vwap-reversion', strategy: 'VWAP Reversion', market: 'GDP Growth Q1', direction: 'long', entryPrice: 0.58, exitPrice: 0.65, pnl: 70, entryTime: new Date(Date.now() - 518400000).toISOString(), exitTime: new Date(Date.now() - 432000000).toISOString(), exitReason: 'Take Profit' },
+  { id: 7, strategy_id: 'vwap-reversion', strategy: 'VWAP Reversion', market: 'Approval > 45%', direction: 'short', entryPrice: 0.55, exitPrice: 0.48, pnl: 70, entryTime: new Date(Date.now() - 604800000).toISOString(), exitTime: new Date(Date.now() - 518400000).toISOString(), exitReason: 'Take Profit' },
+  { id: 8, strategy_id: 'pairs-arbitrage', strategy: 'Pairs Arbitrage', market: 'ETH/BTC Spread', direction: 'long', entryPrice: 0.42, exitPrice: 0.51, pnl: 90, entryTime: new Date(Date.now() - 691200000).toISOString(), exitTime: new Date(Date.now() - 604800000).toISOString(), exitReason: 'Take Profit' },
+  { id: 9, strategy_id: 'vwap-reversion', strategy: 'VWAP Reversion', market: 'Tech Index', direction: 'long', entryPrice: 0.62, exitPrice: 0.58, pnl: -40, entryTime: new Date(Date.now() - 777600000).toISOString(), exitTime: new Date(Date.now() - 691200000).toISOString(), exitReason: 'Stop Loss' },
+  { id: 10, strategy_id: 'mean-reversion-bands', strategy: 'Bollinger Bands', market: 'Oil Price', direction: 'long', entryPrice: 0.38, exitPrice: 0.45, pnl: 70, entryTime: new Date(Date.now() - 864000000).toISOString(), exitTime: new Date(Date.now() - 777600000).toISOString(), exitReason: 'Take Profit' }
 ];
 
 // Export for global access
