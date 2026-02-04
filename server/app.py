@@ -112,11 +112,13 @@ def get_demo_markets():
     # Generate expiration times relative to now
     now = time.time()
     return [
+        # Binary markets (unique eventTicker)
         {
             'id': 'DEMO-SP500',
             'ticker': 'DEMO-SP500',
             'title': 'S&P 500 closes above 5000',
             'category': 'Indices',
+            'eventTicker': 'DEMO-SP500',
             'yesPrice': 0.72,
             'noPrice': 0.28,
             'volume': 45000,
@@ -130,6 +132,7 @@ def get_demo_markets():
             'ticker': 'DEMO-BTC60K',
             'title': 'Bitcoin above $60K by Friday',
             'category': 'Crypto',
+            'eventTicker': 'DEMO-BTC60K',
             'yesPrice': 0.38,
             'noPrice': 0.62,
             'volume': 78000,
@@ -143,6 +146,7 @@ def get_demo_markets():
             'ticker': 'DEMO-FEDRATE',
             'title': 'Fed rate cut in March',
             'category': 'Economics',
+            'eventTicker': 'DEMO-FEDRATE',
             'yesPrice': 0.25,
             'noPrice': 0.75,
             'volume': 120000,
@@ -156,6 +160,7 @@ def get_demo_markets():
             'ticker': 'DEMO-TSLA',
             'title': 'Tesla earnings beat estimates',
             'category': 'Stocks',
+            'eventTicker': 'DEMO-TSLA',
             'yesPrice': 0.55,
             'noPrice': 0.45,
             'volume': 34000,
@@ -164,29 +169,61 @@ def get_demo_markets():
             'status': 'open',
             'isDemo': True
         },
+        # Multi-outcome market: Presidential Winner (3 candidates sharing same event)
+        {
+            'id': 'DEMO-PRES-DEM',
+            'ticker': 'DEMO-PRES-DEM',
+            'title': 'Democratic candidate wins presidency',
+            'category': 'Politics',
+            'eventTicker': 'DEMO-PRES-WINNER',
+            'yesPrice': 0.45,
+            'noPrice': 0.55,
+            'volume': 156000,
+            'openInterest': 48000,
+            'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 720 * 3600)),
+            'status': 'open',
+            'isDemo': True
+        },
+        {
+            'id': 'DEMO-PRES-REP',
+            'ticker': 'DEMO-PRES-REP',
+            'title': 'Republican candidate wins presidency',
+            'category': 'Politics',
+            'eventTicker': 'DEMO-PRES-WINNER',
+            'yesPrice': 0.48,
+            'noPrice': 0.52,
+            'volume': 162000,
+            'openInterest': 52000,
+            'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 720 * 3600)),
+            'status': 'open',
+            'isDemo': True
+        },
+        {
+            'id': 'DEMO-PRES-IND',
+            'ticker': 'DEMO-PRES-IND',
+            'title': 'Independent candidate wins presidency',
+            'category': 'Politics',
+            'eventTicker': 'DEMO-PRES-WINNER',
+            'yesPrice': 0.07,
+            'noPrice': 0.93,
+            'volume': 28000,
+            'openInterest': 8500,
+            'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 720 * 3600)),
+            'status': 'open',
+            'isDemo': True
+        },
+        # Binary markets continued
         {
             'id': 'DEMO-NYCTEMP',
             'ticker': 'DEMO-NYCTEMP',
             'title': 'NYC high temp above 50F tomorrow',
             'category': 'Weather',
+            'eventTicker': 'DEMO-NYCTEMP',
             'yesPrice': 0.82,
             'noPrice': 0.18,
             'volume': 8500,
             'openInterest': 2100,
             'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 18 * 3600)),
-            'status': 'open',
-            'isDemo': True
-        },
-        {
-            'id': 'DEMO-APPROVAL',
-            'ticker': 'DEMO-APPROVAL',
-            'title': 'Presidential approval above 45%',
-            'category': 'Politics',
-            'yesPrice': 0.41,
-            'noPrice': 0.59,
-            'volume': 56000,
-            'openInterest': 18000,
-            'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 72 * 3600)),
             'status': 'open',
             'isDemo': True
         }
@@ -202,6 +239,18 @@ def api_get_markets():
     """Get list of active markets from Kalshi."""
     try:
         markets = get_cached_markets()
+
+        # Count markets per event to detect binary vs multi-outcome
+        event_counts = {}
+        for m in markets:
+            event = m.get('eventTicker', m.get('id', ''))
+            event_counts[event] = event_counts.get(event, 0) + 1
+
+        # Add market type to each market
+        for m in markets:
+            event = m.get('eventTicker', m.get('id', ''))
+            m['marketType'] = 'multi' if event_counts.get(event, 1) > 1 else 'binary'
+
         # Check if we're using demo data
         is_demo = any(m.get('isDemo', False) for m in markets)
         return jsonify({
@@ -237,7 +286,7 @@ def api_get_market(ticker):
         # If no history, generate demo data for visualization
         if not ohlcv:
             print(f"[Server] No history for {ticker}, generating demo data")
-            ohlcv = generate_demo_ohlcv(market.get('yes_bid', 50) / 100)
+            ohlcv = generate_demo_ohlcv(market.get('yes_bid', 50) / 100, seed=hash(ticker))
 
         # Get orderbook for bid/ask
         orderbook = client.get_orderbook(ticker, depth=5)
@@ -262,7 +311,7 @@ def get_demo_market_data(ticker):
 
     # Generate realistic OHLCV history
     base_price = market.get('yesPrice', 0.50)
-    ohlcv = generate_demo_ohlcv(base_price)
+    ohlcv = generate_demo_ohlcv(base_price, seed=hash(ticker))
 
     # Generate demo orderbook
     orderbook = {
@@ -287,10 +336,14 @@ def get_demo_market_data(ticker):
     })
 
 
-def generate_demo_ohlcv(base_price, periods=100):
+def generate_demo_ohlcv(base_price, periods=100, seed=None):
     """Generate realistic OHLCV demo data for charting."""
     import random
     from datetime import datetime, timedelta
+
+    # Seed for reproducible charts per market
+    if seed is not None:
+        random.seed(seed)
 
     ohlcv = []
     price = base_price
@@ -338,7 +391,7 @@ def api_get_signals(ticker, strategy_id):
             market = demo_markets.get(ticker)
             if market:
                 base_price = market.get('yesPrice', 0.50)
-                ohlcv = generate_demo_ohlcv(base_price)
+                ohlcv = generate_demo_ohlcv(base_price, seed=hash(ticker))
         else:
             client = get_api()
             if not client:
@@ -544,6 +597,129 @@ def generate_strategy_signals(strategy_id: str, ohlcv: list) -> dict:
                     'type': 'SELL',
                     'price': closes[i],
                     'reason': 'Death cross (EMA12 < EMA26)'
+                })
+                position = None
+
+    elif strategy_id == 'volume-spike':
+        # Volume Spike Reversal - enters counter-trend when volume spikes 3x average
+        volumes = np.array([c.get('volume', 1000) for c in ohlcv])
+        for i in range(20, len(closes)):
+            avg_vol = np.mean(volumes[i-20:i])
+            vol_spike = volumes[i] > avg_vol * 3.0
+            price_at_low = closes[i] < np.percentile(closes[i-20:i], 15)
+            price_at_high = closes[i] > np.percentile(closes[i-20:i], 85)
+
+            if vol_spike and price_at_low and position != 'long':
+                signals.append({
+                    'index': i,
+                    'time': ohlcv[i]['date'],
+                    'type': 'BUY',
+                    'price': closes[i],
+                    'reason': 'Volume spike at price low'
+                })
+                position = 'long'
+                entry_price = closes[i]
+            elif vol_spike and price_at_high and position == 'long':
+                signals.append({
+                    'index': i,
+                    'time': ohlcv[i]['date'],
+                    'type': 'SELL',
+                    'price': closes[i],
+                    'reason': 'Volume spike at price high'
+                })
+                position = None
+
+    elif strategy_id == 'scalping-spread':
+        # Scalping with RSI - uses RSI for quick scalp entries
+        def calculate_rsi(prices, period=14):
+            deltas = np.diff(prices)
+            gains = np.where(deltas > 0, deltas, 0)
+            losses = np.where(deltas < 0, -deltas, 0)
+            avg_gain = np.convolve(gains, np.ones(period)/period, mode='valid')
+            avg_loss = np.convolve(losses, np.ones(period)/period, mode='valid')
+            rs = np.divide(avg_gain, avg_loss, where=avg_loss!=0)
+            return 100 - (100 / (1 + rs))
+
+        if len(closes) > 15:
+            rsi = calculate_rsi(closes)
+            offset = len(closes) - len(rsi)
+
+            for i in range(len(rsi)):
+                idx = i + offset
+                if rsi[i] < 25 and position != 'long':
+                    signals.append({
+                        'index': idx,
+                        'time': ohlcv[idx]['date'],
+                        'type': 'BUY',
+                        'price': closes[idx],
+                        'reason': f'RSI scalp entry ({rsi[i]:.1f})'
+                    })
+                    position = 'long'
+                    entry_price = closes[idx]
+                elif rsi[i] > 75 and position == 'long':
+                    signals.append({
+                        'index': idx,
+                        'time': ohlcv[idx]['date'],
+                        'type': 'SELL',
+                        'price': closes[idx],
+                        'reason': f'RSI scalp exit ({rsi[i]:.1f})'
+                    })
+                    position = None
+
+    elif strategy_id == 'breakout-consolidation':
+        # Breakout Consolidation - identifies consolidation (tight range) and trades breakout
+        for i in range(10, len(closes)):
+            recent_high = np.max(closes[i-10:i])
+            recent_low = np.min(closes[i-10:i])
+            recent_range = recent_high - recent_low
+            is_consolidating = recent_range / closes[i] < 0.05  # <5% range = consolidation
+            breakout_up = closes[i] > recent_high * 1.02
+            breakdown = closes[i] < recent_low * 0.98
+
+            if is_consolidating and breakout_up and position != 'long':
+                signals.append({
+                    'index': i,
+                    'time': ohlcv[i]['date'],
+                    'type': 'BUY',
+                    'price': closes[i],
+                    'reason': 'Breakout from consolidation'
+                })
+                position = 'long'
+                entry_price = closes[i]
+            elif breakdown and position == 'long':
+                signals.append({
+                    'index': i,
+                    'time': ohlcv[i]['date'],
+                    'type': 'SELL',
+                    'price': closes[i],
+                    'reason': 'Breakdown from range'
+                })
+                position = None
+
+    elif strategy_id == 'pairs-arbitrage':
+        # Pairs Arbitrage - single-market adaptation: trade deviation from rolling mean
+        for i in range(20, len(closes)):
+            mean_20 = np.mean(closes[i-20:i])
+            std_20 = np.std(closes[i-20:i])
+            z_score = (closes[i] - mean_20) / std_20 if std_20 > 0 else 0
+
+            if z_score < -2.0 and position != 'long':
+                signals.append({
+                    'index': i,
+                    'time': ohlcv[i]['date'],
+                    'type': 'BUY',
+                    'price': closes[i],
+                    'reason': f'Z-score oversold ({z_score:.1f})'
+                })
+                position = 'long'
+                entry_price = closes[i]
+            elif z_score > 2.0 and position == 'long':
+                signals.append({
+                    'index': i,
+                    'time': ohlcv[i]['date'],
+                    'type': 'SELL',
+                    'price': closes[i],
+                    'reason': f'Z-score overbought ({z_score:.1f})'
                 })
                 position = None
 

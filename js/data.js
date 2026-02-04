@@ -223,12 +223,17 @@ const RECOMMENDED_MARKETS = [
 
 // Active markets data
 const ACTIVE_MARKETS = [
-  { id: 'MKT-001', title: 'S&P 500 closes above 5000', category: 'Indices', yesPrice: 0.72, volume: 45000, expiresAt: new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString() },
-  { id: 'MKT-002', title: 'Bitcoin above $60K by Friday', category: 'Crypto', yesPrice: 0.38, volume: 78000, expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString() },
-  { id: 'MKT-003', title: 'Fed rate cut in March', category: 'Economics', yesPrice: 0.25, volume: 120000, expiresAt: new Date(Date.now() + 168 * 60 * 60 * 1000).toISOString() },
-  { id: 'MKT-004', title: 'Tesla earnings beat', category: 'Stocks', yesPrice: 0.55, volume: 34000, expiresAt: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString() },
-  { id: 'MKT-005', title: 'NYC high above 50F', category: 'Weather', yesPrice: 0.82, volume: 8500, expiresAt: new Date(Date.now() + 18 * 60 * 60 * 1000).toISOString() },
-  { id: 'MKT-006', title: 'Approval rating above 45%', category: 'Politics', yesPrice: 0.41, volume: 56000, expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString() }
+  // Binary markets (unique eventTicker)
+  { id: 'MKT-001', title: 'S&P 500 closes above 5000', category: 'Indices', eventTicker: 'MKT-001', marketType: 'binary', yesPrice: 0.72, volume: 45000, expiresAt: new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString() },
+  { id: 'MKT-002', title: 'Bitcoin above $60K by Friday', category: 'Crypto', eventTicker: 'MKT-002', marketType: 'binary', yesPrice: 0.38, volume: 78000, expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString() },
+  { id: 'MKT-003', title: 'Fed rate cut in March', category: 'Economics', eventTicker: 'MKT-003', marketType: 'binary', yesPrice: 0.25, volume: 120000, expiresAt: new Date(Date.now() + 168 * 60 * 60 * 1000).toISOString() },
+  { id: 'MKT-004', title: 'Tesla earnings beat', category: 'Stocks', eventTicker: 'MKT-004', marketType: 'binary', yesPrice: 0.55, volume: 34000, expiresAt: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString() },
+  // Multi-outcome market: Presidential Winner (3 candidates sharing same event)
+  { id: 'MKT-PRES-DEM', title: 'Democratic candidate wins presidency', category: 'Politics', eventTicker: 'PRES-WINNER', marketType: 'multi', yesPrice: 0.45, volume: 156000, expiresAt: new Date(Date.now() + 720 * 60 * 60 * 1000).toISOString() },
+  { id: 'MKT-PRES-REP', title: 'Republican candidate wins presidency', category: 'Politics', eventTicker: 'PRES-WINNER', marketType: 'multi', yesPrice: 0.48, volume: 162000, expiresAt: new Date(Date.now() + 720 * 60 * 60 * 1000).toISOString() },
+  { id: 'MKT-PRES-IND', title: 'Independent candidate wins presidency', category: 'Politics', eventTicker: 'PRES-WINNER', marketType: 'multi', yesPrice: 0.07, volume: 28000, expiresAt: new Date(Date.now() + 720 * 60 * 60 * 1000).toISOString() },
+  // More binary markets
+  { id: 'MKT-005', title: 'NYC high above 50F', category: 'Weather', eventTicker: 'MKT-005', marketType: 'binary', yesPrice: 0.82, volume: 8500, expiresAt: new Date(Date.now() + 18 * 60 * 60 * 1000).toISOString() }
 ];
 
 // Equity curve data (sample)

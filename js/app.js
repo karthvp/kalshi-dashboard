@@ -203,6 +203,7 @@ document.addEventListener('alpine:init', () => {
     activeMarkets: [],
     recommendedMarkets: [],
     activeTab: '24h',
+    typeFilter: 'all',
     sortBy: 'volume',
     sortDir: 'desc',
     loaded: false,
@@ -220,13 +221,21 @@ document.addEventListener('alpine:init', () => {
 
     get filteredMarkets() {
       let markets = this.activeMarkets.filter(m => {
+        // Time filter
         const hoursToExpiry = (new Date(m.expiresAt) - new Date()) / (1000 * 60 * 60);
+        let passesTimeFilter;
         switch (this.activeTab) {
-          case '24h': return hoursToExpiry <= 24;
-          case '7d': return hoursToExpiry <= 168;
-          case '30d': return hoursToExpiry <= 720;
-          default: return true;
+          case '24h': passesTimeFilter = hoursToExpiry <= 24; break;
+          case '7d': passesTimeFilter = hoursToExpiry <= 168; break;
+          case '30d': passesTimeFilter = hoursToExpiry <= 720; break;
+          default: passesTimeFilter = true;
         }
+
+        // Market type filter
+        const passesTypeFilter = this.typeFilter === 'all' ||
+          m.marketType === this.typeFilter;
+
+        return passesTimeFilter && passesTypeFilter;
       });
 
       // Sort

@@ -337,6 +337,7 @@ def transform_market_data(market: Dict) -> Dict:
         'title': market.get('title', ''),
         'subtitle': market.get('subtitle', ''),
         'category': category,
+        'eventTicker': market.get('event_ticker', ''),  # For binary vs multi-outcome detection
         'yesPrice': market.get('yes_bid', 0) / 100,
         'noPrice': market.get('no_bid', 0) / 100,
         'volume': market.get('volume', 0),

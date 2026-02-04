@@ -22,7 +22,10 @@
       "Bash(python -m py_compile:*)",
       "Bash(netstat:*)",
       "Bash(ss:*)",
-      "Bash(lsof:*)"
+      "Bash(lsof:*)",
+      "WebSearch",
+      "WebFetch(domain:docs.kalshi.com)",
+      "Bash(node:*)"
     ]
   }
 }

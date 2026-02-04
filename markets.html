@@ -128,7 +128,7 @@
     </section>
 
     <!-- Time Bucket Tabs -->
-    <section class="container mb-6">
+    <section class="container mb-4">
       <div class="flex flex-wrap gap-2 animate-fade-in-up stagger-2">
         <button class="pill" :class="{ 'active': activeTab === '24h' }" @click="setTab('24h')">
           Next 24h
@@ -141,6 +141,22 @@
         </button>
         <button class="pill" :class="{ 'active': activeTab === 'all' }" @click="setTab('all')">
           All Markets
+        </button>
+      </div>
+    </section>
+
+    <!-- Market Type Filter -->
+    <section class="container mb-6">
+      <div class="flex flex-wrap gap-2 animate-fade-in-up stagger-2">
+        <span class="text-sm text-secondary mr-2" style="line-height: 2.25rem;">Type:</span>
+        <button class="pill" :class="{ 'active': typeFilter === 'all' }" @click="typeFilter = 'all'">
+          All Types
+        </button>
+        <button class="pill" :class="{ 'active': typeFilter === 'binary' }" @click="typeFilter = 'binary'">
+          Binary
+        </button>
+        <button class="pill" :class="{ 'active': typeFilter === 'multi' }" @click="typeFilter = 'multi'">
+          Multi-Outcome
         </button>
       </div>
     </section>
