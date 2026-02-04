@@ -64,12 +64,15 @@ document.addEventListener('alpine:init', () => {
     loaded: false,
 
     async init() {
+      console.log('[Dashboard] Initializing...');
       try {
         const [latest, strategiesData, recommended] = await Promise.all([
           DataLoader.load('results/latest.json'),
           DataLoader.load('strategies.json'),
           DataLoader.load('markets/recommended.json')
         ]);
+
+        console.log('[Dashboard] Data loaded:', { latest, strategiesData, recommended });
 
         // Set target values for animation
         this.kpis.targetPnL = latest.totalPnL || 0;
@@ -79,6 +82,8 @@ document.addEventListener('alpine:init', () => {
 
         this.strategies = strategiesData.strategies || [];
         this.recommendations = (recommended.markets || []).slice(0, 6);
+
+        console.log('[Dashboard] Strategies:', this.strategies.length, 'Recommendations:', this.recommendations.length);
 
         // Trigger counter animations
         this.$nextTick(() => {
@@ -90,7 +95,8 @@ document.addEventListener('alpine:init', () => {
         Alpine.store('app').setLastUpdated(latest.lastUpdated);
 
       } catch (error) {
-        console.error('Failed to load dashboard data:', error);
+        console.error('[Dashboard] Failed to load data:', error);
+        this.loaded = true; // Show empty state rather than loading forever
       }
     },
 
@@ -146,14 +152,24 @@ document.addEventListener('alpine:init', () => {
     filter: 'all',
     expandedId: null,
     loaded: false,
+    error: null,
 
     async init() {
+      console.log('[Strategies] Initializing...');
       try {
         const data = await DataLoader.load('strategies.json');
+        console.log('[Strategies] Data loaded:', data);
         this.strategies = data.strategies || [];
+        if (this.strategies.length === 0) {
+          this.error = 'No strategies found in data';
+          console.warn('[Strategies] No strategies in data');
+        }
         this.loaded = true;
+        console.log('[Strategies] Loaded', this.strategies.length, 'strategies');
       } catch (error) {
-        console.error('Failed to load strategies:', error);
+        console.error('[Strategies] Failed to load:', error);
+        this.error = error.message;
+        this.loaded = true;
       }
     },
 

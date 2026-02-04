@@ -24,23 +24,27 @@ const DataLoader = {
    */
   async load(path, useCache = true) {
     const fullPath = this.basePath + path;
+    console.log(`[DataLoader] Loading: ${fullPath}`);
 
     // Check cache
     if (useCache && this.cache.has(fullPath)) {
       const cached = this.cache.get(fullPath);
       if (Date.now() - cached.timestamp < this.cacheDuration) {
+        console.log(`[DataLoader] Cache hit: ${fullPath}`);
         return cached.data;
       }
     }
 
     try {
       const response = await fetch(fullPath);
+      console.log(`[DataLoader] Response status: ${response.status} for ${fullPath}`);
 
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
 
       const data = await response.json();
+      console.log(`[DataLoader] Loaded successfully: ${fullPath}`, data);
 
       // Cache the result
       this.cache.set(fullPath, {
@@ -51,15 +55,16 @@ const DataLoader = {
       return data;
 
     } catch (error) {
-      console.error(`Failed to load ${fullPath}:`, error);
+      console.error(`[DataLoader] Failed to load ${fullPath}:`, error);
 
       // Return cached data if available (even if expired)
       if (this.cache.has(fullPath)) {
-        console.warn(`Returning stale cache for ${fullPath}`);
+        console.warn(`[DataLoader] Returning stale cache for ${fullPath}`);
         return this.cache.get(fullPath).data;
       }
 
       // Return empty object as fallback
+      console.warn(`[DataLoader] Returning empty object for ${fullPath}`);
       return {};
     }
   },
