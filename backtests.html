@@ -100,10 +100,24 @@
   <main x-data="backtests" x-init="init()">
     <!-- Page Header -->
     <section class="container py-8">
-      <h1 class="text-3xl font-bold mb-2 animate-fade-in-up">Backtest Results</h1>
+      <h1 class="text-3xl font-bold mb-2 animate-fade-in-up">
+        Backtest: <span class="gradient-text" x-text="selectedStrategyData.name || 'Select Strategy'"></span>
+      </h1>
       <p class="text-secondary animate-fade-in-up stagger-1">
         Analyze historical performance with detailed charts and trade-by-trade breakdown.
       </p>
+
+      <!-- Strategy Selector -->
+      <div class="flex flex-wrap gap-2 mt-4 animate-fade-in-up stagger-2">
+        <template x-for="strategy in strategies" :key="strategy.id">
+          <button
+            class="pill"
+            :class="{ 'active': selectedStrategy === strategy.id }"
+            @click="selectStrategy(strategy.id)"
+            x-text="strategy.name">
+          </button>
+        </template>
+      </div>
     </section>
 
     <!-- Metrics Dashboard -->
