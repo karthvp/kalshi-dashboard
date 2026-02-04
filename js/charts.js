@@ -348,6 +348,131 @@ class ChartManager {
   }
 
   /**
+   * Create a live chart for real-time market data
+   */
+  createLiveChart(containerId, ohlcvData, signals = []) {
+    const container = document.getElementById(containerId);
+    if (!container) return null;
+
+    // Clear existing chart
+    container.innerHTML = '';
+
+    const chart = LightweightCharts.createChart(container, {
+      ...this.getThemeOptions(),
+      width: container.clientWidth,
+      height: 400,
+      handleScroll: true,
+      handleScale: true
+    });
+
+    // Create candlestick series
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: '#10b981',
+      downColor: '#f43f5e',
+      borderUpColor: '#10b981',
+      borderDownColor: '#f43f5e',
+      wickUpColor: '#10b981',
+      wickDownColor: '#f43f5e'
+    });
+
+    // Transform OHLCV data
+    const candleData = ohlcvData.map(candle => ({
+      time: typeof candle.date === 'string' ?
+        Math.floor(new Date(candle.date).getTime() / 1000) : candle.date,
+      open: candle.open,
+      high: candle.high,
+      low: candle.low,
+      close: candle.close
+    }));
+
+    candleSeries.setData(candleData);
+
+    // Add signal markers
+    if (signals.length > 0) {
+      const markers = this.createSignalMarkers(signals);
+      candleSeries.setMarkers(markers);
+    }
+
+    // Fit content and scroll to end
+    chart.timeScale().fitContent();
+    chart.timeScale().scrollToRealTime();
+
+    // Handle resize
+    const resizeObserver = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        chart.applyOptions({ width: entry.contentRect.width });
+      }
+    });
+    resizeObserver.observe(container);
+
+    // Store reference
+    this.charts.set(containerId, {
+      chart,
+      series: { candle: candleSeries },
+      resizeObserver,
+      signals
+    });
+
+    return chart;
+  }
+
+  /**
+   * Create markers from signals array
+   */
+  createSignalMarkers(signals) {
+    const markers = [];
+
+    signals.forEach(signal => {
+      const isBuy = signal.type === 'BUY';
+      markers.push({
+        time: typeof signal.time === 'string' ?
+          Math.floor(new Date(signal.time).getTime() / 1000) : signal.time,
+        position: isBuy ? 'belowBar' : 'aboveBar',
+        color: isBuy ? '#10b981' : '#f43f5e',
+        shape: isBuy ? 'arrowUp' : 'arrowDown',
+        text: signal.type,
+        size: 1
+      });
+    });
+
+    // Sort markers by time
+    markers.sort((a, b) => a.time - b.time);
+
+    return markers;
+  }
+
+  /**
+   * Update live chart markers
+   */
+  updateLiveMarkers(signals) {
+    const chartRef = this.charts.get('live-chart');
+    if (!chartRef || !chartRef.series.candle) return;
+
+    const markers = this.createSignalMarkers(signals);
+    chartRef.series.candle.setMarkers(markers);
+    chartRef.signals = signals;
+  }
+
+  /**
+   * Append new data point to live chart
+   */
+  appendLiveData(candle) {
+    const chartRef = this.charts.get('live-chart');
+    if (!chartRef || !chartRef.series.candle) return;
+
+    const data = {
+      time: typeof candle.date === 'string' ?
+        Math.floor(new Date(candle.date).getTime() / 1000) : candle.date,
+      open: candle.open,
+      high: candle.high,
+      low: candle.low,
+      close: candle.close
+    };
+
+    chartRef.series.candle.update(data);
+  }
+
+  /**
    * Highlight a specific trade on the chart
    */
   highlightTrade(trade) {

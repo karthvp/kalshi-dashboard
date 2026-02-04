@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Trading - Kalshi Dashboard</title>
+  <meta name="description" content="Live strategy testing with real Kalshi market data">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/components.css">
+
+  <!-- Alpine.js -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+  <!-- Lightweight Charts -->
+  <script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+
+  <!-- Auth Check -->
+  <script src="js/auth.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <div class="nav-brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 3v18h18"/>
+            <path d="M18 17V9"/>
+            <path d="M13 17V5"/>
+            <path d="M8 17v-3"/>
+          </svg>
+        </div>
+        <span>Kalshi Dashboard</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="index.html" class="nav-link">Overview</a>
+        <a href="strategies.html" class="nav-link">Strategies</a>
+        <a href="markets.html" class="nav-link">Markets</a>
+        <a href="backtests.html" class="nav-link">Backtests</a>
+        <a href="live.html" class="nav-link active">Live</a>
+        <a href="comparison.html" class="nav-link">Comparison</a>
+      </div>
+
+      <div class="nav-actions">
+        <button class="btn btn-ghost btn-sm" onclick="logout()" title="Logout">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
+        <button class="theme-toggle" @click="$store.app.toggleTheme()" aria-label="Toggle theme">
+          <div class="theme-toggle-thumb">
+            <svg x-show="$store.app.theme === 'light'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="5"/>
+              <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+            </svg>
+            <svg x-show="$store.app.theme === 'dark'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </div>
+        </button>
+
+        <button class="nav-menu-btn" @click="$store.app.toggleMobileMenu()">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12h18M3 6h18M3 18h18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Mobile Navigation -->
+  <div class="mobile-nav" :class="{ 'open': $store.app.mobileMenuOpen }" @click.self="$store.app.closeMobileMenu()">
+    <div class="mobile-nav-panel">
+      <button class="btn btn-ghost btn-icon" @click="$store.app.closeMobileMenu()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+      <div class="mobile-nav-links">
+        <a href="index.html" class="mobile-nav-link">Overview</a>
+        <a href="strategies.html" class="mobile-nav-link">Strategies</a>
+        <a href="markets.html" class="mobile-nav-link">Markets</a>
+        <a href="backtests.html" class="mobile-nav-link">Backtests</a>
+        <a href="live.html" class="mobile-nav-link active">Live</a>
+        <a href="comparison.html" class="mobile-nav-link">Comparison</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main x-data="live" x-init="init()">
+    <!-- Page Header -->
+    <section class="container py-8">
+      <div class="flex items-center gap-3 mb-2">
+        <h1 class="text-3xl font-bold animate-fade-in-up">Live Strategy Testing</h1>
+        <span class="badge badge-success animate-pulse" x-show="isConnected">
+          <span class="w-2 h-2 rounded-full bg-current mr-1"></span>
+          LIVE
+        </span>
+        <span class="badge badge-warning" x-show="!isConnected && !loading">Offline</span>
+      </div>
+      <p class="text-secondary animate-fade-in-up stagger-1">
+        Test trading strategies on real Kalshi market data in real-time.
+      </p>
+    </section>
+
+    <!-- Controls -->
+    <section class="container mb-6">
+      <div class="card animate-fade-in-up stagger-2">
+        <div class="card-body">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+            <!-- Market Selector -->
+            <div>
+              <label class="text-sm font-medium text-muted mb-2 block">Select Market</label>
+              <select
+                x-model="selectedMarket"
+                @change="onMarketChange()"
+                class="w-full px-4 py-3 bg-secondary rounded-lg border border-color focus:border-primary-500 focus:outline-none font-mono text-sm"
+                :disabled="loading || markets.length === 0"
+              >
+                <option value="">-- Select a market --</option>
+                <template x-for="market in markets" :key="market.id">
+                  <option :value="market.id" x-text="market.title + ' (' + (market.yesPrice * 100).toFixed(0) + '¢)'"></option>
+                </template>
+              </select>
+            </div>
+
+            <!-- Strategy Selector -->
+            <div>
+              <label class="text-sm font-medium text-muted mb-2 block">Select Strategy</label>
+              <select
+                x-model="selectedStrategy"
+                @change="onStrategyChange()"
+                class="w-full px-4 py-3 bg-secondary rounded-lg border border-color focus:border-primary-500 focus:outline-none font-mono text-sm"
+                :disabled="!selectedMarket"
+              >
+                <option value="">-- Select a strategy --</option>
+                <template x-for="strategy in strategies" :key="strategy.id">
+                  <option :value="strategy.id" x-text="strategy.name"></option>
+                </template>
+              </select>
+            </div>
+
+            <!-- Refresh Button -->
+            <div class="flex gap-2">
+              <button
+                @click="refresh()"
+                class="btn btn-primary flex-1"
+                :disabled="!selectedMarket || loading"
+              >
+                <svg x-show="!loading" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M23 4v6h-6M1 20v-6h6"/>
+                  <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+                </svg>
+                <span class="spinner spinner-sm" x-show="loading"></span>
+                <span x-text="loading ? 'Loading...' : 'Refresh'"></span>
+              </button>
+              <button
+                @click="toggleAutoRefresh()"
+                class="btn"
+                :class="autoRefresh ? 'btn-success' : 'btn-secondary'"
+                :disabled="!selectedMarket"
+                :title="autoRefresh ? 'Auto-refresh ON (30s)' : 'Auto-refresh OFF'"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <polyline points="12 6 12 12 16 14"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Loading State -->
+    <section class="container mb-8" x-show="loading && !marketData">
+      <div class="card">
+        <div class="card-body flex items-center justify-center py-16">
+          <div class="spinner spinner-lg"></div>
+          <span class="ml-4 text-muted">Loading market data...</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- No Market Selected -->
+    <section class="container mb-8" x-show="!selectedMarket && !loading">
+      <div class="card">
+        <div class="card-body empty-state">
+          <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M3 3v18h18"/>
+            <path d="M18 17V9"/>
+            <path d="M13 17V5"/>
+            <path d="M8 17v-3"/>
+          </svg>
+          <h3 class="empty-state-title">Select a Market</h3>
+          <p class="empty-state-text">Choose a market from the dropdown above to see live price data and strategy signals.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Market Data Display -->
+    <template x-if="marketData && selectedMarket">
+      <div>
+        <!-- Current Status Cards -->
+        <section class="container mb-6">
+          <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+            <!-- Current Price -->
+            <div class="kpi-card">
+              <div class="kpi-label">Current Price</div>
+              <div class="kpi-value font-mono" x-text="formatPrice(marketData.market?.yesPrice)"></div>
+            </div>
+
+            <!-- Signal -->
+            <div class="kpi-card" :class="getSignalClass(currentSignal)">
+              <div class="kpi-label">Signal</div>
+              <div class="kpi-value text-lg" x-text="currentSignal || 'HOLD'"></div>
+            </div>
+
+            <!-- Position -->
+            <div class="kpi-card">
+              <div class="kpi-label">Position</div>
+              <div class="kpi-value text-lg" x-text="position?.side?.toUpperCase() || 'FLAT'"></div>
+            </div>
+
+            <!-- Entry Price -->
+            <div class="kpi-card" x-show="position">
+              <div class="kpi-label">Entry Price</div>
+              <div class="kpi-value font-mono" x-text="position ? formatPrice(position.entryPrice) : '-'"></div>
+            </div>
+
+            <!-- Unrealized P&L -->
+            <div class="kpi-card" :class="metrics.unrealizedPnL >= 0 ? 'success' : 'danger'" x-show="position">
+              <div class="kpi-label">Unrealized P&L</div>
+              <div class="kpi-value font-mono" :class="metrics.unrealizedPnL >= 0 ? 'text-success' : 'text-danger'"
+                   x-text="(metrics.unrealizedPnL >= 0 ? '+$' : '-$') + Math.abs(metrics.unrealizedPnL || 0).toFixed(2)"></div>
+            </div>
+
+            <!-- Total Signals -->
+            <div class="kpi-card">
+              <div class="kpi-label">Total Signals</div>
+              <div class="kpi-value font-mono" x-text="metrics.totalSignals || 0"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Live Chart -->
+        <section class="container mb-8">
+          <div class="card animate-fade-in-up">
+            <div class="card-header flex justify-between items-center">
+              <div>
+                <h2 class="text-xl font-semibold" x-text="marketData.market?.title || 'Price Chart'"></h2>
+                <p class="text-sm text-muted" x-text="selectedStrategyData?.name ? 'Strategy: ' + selectedStrategyData.name : 'No strategy selected'"></p>
+              </div>
+              <div class="flex gap-4 text-sm">
+                <div class="flex items-center gap-2">
+                  <span class="w-3 h-3 rounded-full" style="background: var(--emerald-500);"></span>
+                  <span class="text-muted">BUY Signal</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="w-3 h-3 rounded-full" style="background: var(--rose-500);"></span>
+                  <span class="text-muted">SELL Signal</span>
+                </div>
+              </div>
+            </div>
+            <div class="card-body p-0">
+              <div id="live-chart" style="height: 400px;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Signal History -->
+        <section class="container mb-8" x-show="signals.length > 0">
+          <div class="card animate-fade-in-up">
+            <div class="card-header">
+              <h2 class="text-xl font-semibold">Signal History</h2>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-container" style="border: none; max-height: 300px; overflow-y: auto;">
+                <table class="table">
+                  <thead style="position: sticky; top: 0; background: var(--bg-tertiary);">
+                    <tr>
+                      <th>Time</th>
+                      <th>Signal</th>
+                      <th class="text-right">Price</th>
+                      <th>Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="signal in signals.slice().reverse()" :key="signal.index">
+                      <tr>
+                        <td class="font-mono text-sm" x-text="formatTime(signal.time)"></td>
+                        <td>
+                          <span class="badge"
+                                :class="signal.type === 'BUY' ? 'badge-success' : 'badge-danger'"
+                                x-text="signal.type"></span>
+                        </td>
+                        <td class="text-right font-mono" x-text="formatPrice(signal.price)"></td>
+                        <td class="text-sm text-muted" x-text="signal.reason"></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- No Signals -->
+        <section class="container mb-8" x-show="selectedStrategy && signals.length === 0 && !loading">
+          <div class="card">
+            <div class="card-body text-center py-8">
+              <p class="text-muted">No signals generated yet. The strategy is monitoring the market...</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </template>
+
+    <!-- Error Display -->
+    <section class="container mb-8" x-show="error">
+      <div class="card" style="border-color: var(--rose-500);">
+        <div class="card-body">
+          <div class="flex items-center gap-3 text-danger">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <div>
+              <div class="font-semibold">Error</div>
+              <div class="text-sm" x-text="error"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer container">
+      <div class="footer-content">
+        <div class="footer-text">
+          Kalshi Trading Dashboard &copy; 2025
+        </div>
+        <div class="last-updated" x-show="lastRefresh">
+          <span class="last-updated-dot"></span>
+          <span>Last refresh: <span x-text="lastRefresh ? new Date(lastRefresh).toLocaleTimeString() : '-'"></span></span>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Scripts -->
+  <script src="js/data-loader.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/animations.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

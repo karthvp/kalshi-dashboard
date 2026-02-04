@@ -550,6 +550,245 @@ document.addEventListener('alpine:init', () => {
     }
   }));
 
+  // Live Strategy Testing Component
+  Alpine.data('live', () => ({
+    markets: [],
+    strategies: [],
+    selectedMarket: null,
+    selectedStrategy: null,
+    marketData: null,
+    signals: [],
+    position: null,
+    metrics: {},
+    loading: false,
+    error: null,
+    autoRefresh: true,
+    refreshInterval: null,
+    lastRefresh: null,
+    isConnected: false,
+    chart: null,
+
+    async init() {
+      console.log('[Live] Initializing...');
+
+      // Load strategies from embedded data
+      this.strategies = window.STRATEGIES_DATA || [];
+
+      // Set default strategy
+      if (this.strategies.length > 0) {
+        this.selectedStrategy = this.strategies[0].id;
+      }
+
+      // Check API health and load markets
+      await this.checkConnection();
+      await this.loadMarkets();
+
+      // Start auto-refresh
+      if (this.autoRefresh) {
+        this.startAutoRefresh();
+      }
+
+      console.log('[Live] Initialized with', this.markets.length, 'markets');
+    },
+
+    async checkConnection() {
+      try {
+        const res = await fetch('/api/health');
+        const data = await res.json();
+        this.isConnected = data.status === 'ok' && data.api_connected;
+        console.log('[Live] API connection:', this.isConnected ? 'connected' : 'disconnected');
+      } catch (e) {
+        this.isConnected = false;
+        console.warn('[Live] API health check failed:', e.message);
+      }
+    },
+
+    async loadMarkets() {
+      try {
+        this.loading = true;
+        const res = await fetch('/api/markets');
+        const data = await res.json();
+
+        if (data.success) {
+          this.markets = data.markets || [];
+          // Auto-select first market if none selected
+          if (!this.selectedMarket && this.markets.length > 0) {
+            this.selectedMarket = this.markets[0].ticker;
+            await this.loadMarketData();
+          }
+        } else {
+          this.error = data.error || 'Failed to load markets';
+        }
+      } catch (e) {
+        this.error = 'Failed to connect to API server. Make sure the Flask server is running.';
+        console.error('[Live] Error loading markets:', e);
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async loadMarketData() {
+      if (!this.selectedMarket) return;
+
+      try {
+        const res = await fetch(`/api/market/${this.selectedMarket}`);
+        const data = await res.json();
+
+        if (data.success) {
+          this.marketData = data.market;
+          this.updateChart(data.history);
+          // Load signals if strategy is selected
+          if (this.selectedStrategy) {
+            await this.loadSignals();
+          }
+        }
+      } catch (e) {
+        console.error('[Live] Error loading market data:', e);
+      }
+
+      this.lastRefresh = new Date();
+    },
+
+    async loadSignals() {
+      if (!this.selectedMarket || !this.selectedStrategy) return;
+
+      try {
+        const res = await fetch(`/api/signals/${this.selectedMarket}/${this.selectedStrategy}`);
+        const data = await res.json();
+
+        if (data.success) {
+          this.signals = data.signals || [];
+          this.position = data.position;
+          this.metrics = data.metrics || {};
+          this.updateChartMarkers();
+        }
+      } catch (e) {
+        console.error('[Live] Error loading signals:', e);
+      }
+    },
+
+    updateChart(history) {
+      if (!window.chartManager) return;
+
+      const containerId = 'live-chart';
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      // Transform history to OHLCV format if needed
+      const ohlcv = history || [];
+
+      if (ohlcv.length > 0) {
+        // Create or update chart
+        window.chartManager.createLiveChart(containerId, ohlcv, this.signals);
+      }
+    },
+
+    updateChartMarkers() {
+      if (!window.chartManager) return;
+      // ChartManager will handle marker updates
+      window.chartManager.updateLiveMarkers(this.signals);
+    },
+
+    async refresh() {
+      await this.loadMarketData();
+    },
+
+    async onMarketChange() {
+      this.signals = [];
+      this.position = null;
+      this.metrics = {};
+      await this.loadMarketData();
+    },
+
+    async onStrategyChange() {
+      if (this.selectedMarket) {
+        await this.loadSignals();
+      }
+    },
+
+    startAutoRefresh() {
+      if (this.refreshInterval) {
+        clearInterval(this.refreshInterval);
+      }
+      this.refreshInterval = setInterval(() => {
+        if (this.autoRefresh && this.selectedMarket) {
+          this.refresh();
+        }
+      }, 30000); // Refresh every 30 seconds
+    },
+
+    toggleAutoRefresh() {
+      this.autoRefresh = !this.autoRefresh;
+      if (this.autoRefresh) {
+        this.startAutoRefresh();
+      } else if (this.refreshInterval) {
+        clearInterval(this.refreshInterval);
+        this.refreshInterval = null;
+      }
+    },
+
+    formatPrice(price) {
+      if (price === null || price === undefined) return '-';
+      return (price * 100).toFixed(0) + '¢';
+    },
+
+    formatTime(dateStr) {
+      if (!dateStr) return '-';
+      return new Date(dateStr).toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    },
+
+    formatDate(dateStr) {
+      if (!dateStr) return '-';
+      return new Date(dateStr).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    },
+
+    getSignalClass(type) {
+      if (type === 'BUY' || type === 'LONG') return 'badge-success';
+      if (type === 'SELL' || type === 'SHORT') return 'badge-danger';
+      return 'badge-secondary';
+    },
+
+    get selectedStrategyData() {
+      return this.strategies.find(s => s.id === this.selectedStrategy) || {};
+    },
+
+    get currentSignal() {
+      if (this.signals.length > 0) {
+        const lastSignal = this.signals[this.signals.length - 1];
+        if (lastSignal.type === 'BUY') return 'LONG';
+        if (lastSignal.type === 'SELL') return 'FLAT';
+      }
+      return this.metrics.currentSignal || 'HOLD';
+    },
+
+    getCurrentSignal() {
+      return this.currentSignal;
+    },
+
+    getPositionStatus() {
+      if (!this.position) return 'FLAT';
+      return this.position.side?.toUpperCase() || 'FLAT';
+    },
+
+    getUnrealizedPnL() {
+      return this.metrics.unrealizedPnL || 0;
+    },
+
+    destroy() {
+      if (this.refreshInterval) {
+        clearInterval(this.refreshInterval);
+      }
+    }
+  }));
+
   // Tabs Component
   Alpine.data('tabs', (defaultTab = '') => ({
     activeTab: defaultTab,
