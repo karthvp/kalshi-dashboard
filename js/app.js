@@ -317,7 +317,41 @@ document.addEventListener('alpine:init', () => {
       this.updateMetrics();
       this.exitReasons = this.calculateExitReasons();
 
+      // Initialize charts after DOM is ready
+      this.$nextTick(() => {
+        this.initCharts();
+      });
+
       console.log('[Backtests] Loaded', this.trades.length, 'trades');
+    },
+
+    initCharts() {
+      if (!window.chartManager) {
+        console.warn('[Backtests] ChartManager not available');
+        return;
+      }
+
+      // Get OHLCV data
+      const ohlcvData = window.OHLCV_DATA || [];
+
+      // Get equity data for selected strategy
+      const strategyEquity = this.equityData.byStrategy?.[this.selectedStrategy];
+      const equityData = strategyEquity?.data || [];
+
+      // Get trades for markers
+      const trades = this.filteredTrades;
+
+      console.log('[Backtests] Initializing charts with', ohlcvData.length, 'candles,', equityData.length, 'equity points');
+
+      // Initialize candlestick chart with trade markers
+      if (ohlcvData.length > 0) {
+        window.chartManager.createCandlestickChart('candlestick-chart', ohlcvData, trades);
+      }
+
+      // Initialize equity curve
+      if (equityData.length > 0) {
+        window.chartManager.createEquityChart('equity-chart', equityData);
+      }
     },
 
     updateMetrics() {
@@ -410,6 +444,10 @@ document.addEventListener('alpine:init', () => {
       this.selectedStrategy = id;
       this.updateMetrics();
       this.exitReasons = this.calculateExitReasons();
+      // Reinitialize charts with new strategy data
+      this.$nextTick(() => {
+        this.initCharts();
+      });
     },
 
     selectTrade(id) {

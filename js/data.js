@@ -234,11 +234,46 @@ const ACTIVE_MARKETS = [
 // Equity curve data (sample)
 const EQUITY_DATA = {
   byStrategy: {
-    'vwap-reversion': { data: Array.from({length: 50}, (_, i) => ({ date: new Date(Date.now() - (50-i) * 86400000).toISOString().split('T')[0], equity: 10000 + i * 55 })) },
-    'pairs-arbitrage': { data: Array.from({length: 50}, (_, i) => ({ date: new Date(Date.now() - (50-i) * 86400000).toISOString().split('T')[0], equity: 10000 + i * 33 })) },
-    'mean-reversion-bands': { data: Array.from({length: 50}, (_, i) => ({ date: new Date(Date.now() - (50-i) * 86400000).toISOString().split('T')[0], equity: 10000 + i * 39 })) }
+    'vwap-reversion': { data: Array.from({length: 50}, (_, i) => ({ date: new Date(Date.now() - (50-i) * 86400000).toISOString().split('T')[0], equity: 10000 + i * 55 + Math.random() * 100 - 50 })) },
+    'pairs-arbitrage': { data: Array.from({length: 50}, (_, i) => ({ date: new Date(Date.now() - (50-i) * 86400000).toISOString().split('T')[0], equity: 10000 + i * 33 + Math.random() * 80 - 40 })) },
+    'mean-reversion-bands': { data: Array.from({length: 50}, (_, i) => ({ date: new Date(Date.now() - (50-i) * 86400000).toISOString().split('T')[0], equity: 10000 + i * 39 + Math.random() * 60 - 30 })) },
+    'scalping-spread': { data: Array.from({length: 50}, (_, i) => ({ date: new Date(Date.now() - (50-i) * 86400000).toISOString().split('T')[0], equity: 10000 + i * 2 + Math.random() * 20 - 10 })) },
+    'rsi-divergence': { data: Array.from({length: 50}, (_, i) => ({ date: new Date(Date.now() - (50-i) * 86400000).toISOString().split('T')[0], equity: 10000 + i * 3 + Math.random() * 30 - 15 })) }
   }
 };
+
+// Generate OHLCV data for candlestick chart
+function generateOHLCVData(days = 60, basePrice = 0.50) {
+  const data = [];
+  let price = basePrice;
+
+  for (let i = days; i >= 0; i--) {
+    const date = new Date(Date.now() - i * 86400000);
+    const volatility = 0.03;
+    const change = (Math.random() - 0.5) * volatility;
+
+    const open = price;
+    const close = Math.max(0.01, Math.min(0.99, price + change));
+    const high = Math.max(open, close) + Math.random() * volatility * 0.5;
+    const low = Math.min(open, close) - Math.random() * volatility * 0.5;
+    const volume = Math.floor(1000 + Math.random() * 9000);
+
+    data.push({
+      date: date.toISOString().split('T')[0],
+      open: parseFloat(open.toFixed(4)),
+      high: parseFloat(Math.min(0.99, high).toFixed(4)),
+      low: parseFloat(Math.max(0.01, low).toFixed(4)),
+      close: parseFloat(close.toFixed(4)),
+      volume
+    });
+
+    price = close;
+  }
+
+  return data;
+}
+
+const OHLCV_DATA = generateOHLCVData(60, 0.45);
 
 // Sample trades for trade log
 const TRADES_DATA = [
@@ -262,3 +297,4 @@ window.RECOMMENDED_MARKETS = RECOMMENDED_MARKETS;
 window.ACTIVE_MARKETS = ACTIVE_MARKETS;
 window.EQUITY_DATA = EQUITY_DATA;
 window.TRADES_DATA = TRADES_DATA;
+window.OHLCV_DATA = OHLCV_DATA;
