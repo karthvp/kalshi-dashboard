@@ -1,5 +1,6 @@
-run = "python3 -m http.server 8080"
+run = "npx serve -s . -l 3000"
 entrypoint = "index.html"
+language = "html"
 
 [nix]
 channel = "stable-24_05"
@@ -9,5 +10,5 @@ publicDir = "."
 deploymentTarget = "static"
 
 [[ports]]
-localPort = 8080
+localPort = 3000
 externalPort = 80
