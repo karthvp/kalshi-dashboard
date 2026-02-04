@@ -46,21 +46,54 @@ def get_cached_markets():
     if _markets_cache['data'] is None or (now - _markets_cache['timestamp']) > CACHE_TTL:
         client = get_api()
         active_markets = []
+        seen_tickers = set()
 
         if client:
-            # Try to get markets with activity
-            result = client.get_markets(status='open', limit=200)
-            markets = result.get('markets', [])
+            # Query multiple popular series to get diverse, active markets
+            # The default endpoint returns mostly inactive sports parlay markets
+            popular_series = [
+                'KXFED',      # Federal Reserve / interest rates
+                'KXINX',      # S&P 500 index
+                'KXBTC',      # Bitcoin
+                'KXETH',      # Ethereum
+                'KXGDP',      # GDP / Economics
+                'KXCPI',      # Inflation
+                'KXJOBS',     # Jobs / unemployment
+                'KXPRES',     # Presidential
+                'KXSENATE',   # Senate
+                'KXHOUSE',    # House
+            ]
 
-            # Transform and filter out markets with no trading activity
-            for m in markets:
-                transformed = transform_market_data(m)
-                # Only include markets that have actual price data (yesPrice > 0)
-                # Markets need a valid price to be useful for trading/charting
-                if transformed.get('yesPrice', 0) > 0:
-                    active_markets.append(transformed)
+            for series in popular_series:
+                try:
+                    result = client.get_markets(series_ticker=series, status='open', limit=20)
+                    markets = result.get('markets', [])
+                    for m in markets:
+                        ticker = m.get('ticker', '')
+                        if ticker not in seen_tickers:
+                            transformed = transform_market_data(m)
+                            # Only include markets with actual price data
+                            if transformed.get('yesPrice', 0) > 0:
+                                active_markets.append(transformed)
+                                seen_tickers.add(ticker)
+                except Exception as e:
+                    print(f"[Server] Error fetching series {series}: {e}")
 
-            print(f"[Server] Found {len(active_markets)} active markets out of {len(markets)} total")
+            # Also try the general endpoint for any other active markets
+            try:
+                result = client.get_markets(status='open', limit=100)
+                markets = result.get('markets', [])
+                for m in markets:
+                    ticker = m.get('ticker', '')
+                    if ticker not in seen_tickers:
+                        transformed = transform_market_data(m)
+                        if transformed.get('yesPrice', 0) > 0:
+                            active_markets.append(transformed)
+                            seen_tickers.add(ticker)
+            except Exception as e:
+                print(f"[Server] Error fetching general markets: {e}")
+
+            print(f"[Server] Found {len(active_markets)} active markets with prices")
 
         # Fallback to demo data if no active markets found
         if not active_markets:

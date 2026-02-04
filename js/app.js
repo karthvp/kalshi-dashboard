@@ -556,6 +556,7 @@ document.addEventListener('alpine:init', () => {
     strategies: [],
     selectedMarket: null,
     selectedStrategy: null,
+    selectedCategory: 'all',
     marketData: null,
     signals: [],
     position: null,
@@ -569,6 +570,31 @@ document.addEventListener('alpine:init', () => {
     chart: null,
     usingDemoData: false,
     noDataForMarket: false,
+    signalsLoading: false,
+
+    get categories() {
+      const cats = [...new Set(this.markets.map(m => m.category).filter(Boolean))];
+      return ['all', ...cats.sort()];
+    },
+
+    get filteredMarkets() {
+      if (this.selectedCategory === 'all') return this.markets;
+      return this.markets.filter(m => m.category === this.selectedCategory);
+    },
+
+    setCategory(cat) {
+      this.selectedCategory = cat;
+      // Reset selected market if it's no longer in filtered list
+      if (this.selectedMarket) {
+        const stillValid = this.filteredMarkets.some(m =>
+          (m.ticker || m.id) === this.selectedMarket
+        );
+        if (!stillValid && this.filteredMarkets.length > 0) {
+          this.selectedMarket = this.filteredMarkets[0].ticker || this.filteredMarkets[0].id;
+          this.loadMarketData();
+        }
+      }
+    },
 
     async init() {
       console.log('[Live] Initializing...');
@@ -584,6 +610,11 @@ document.addEventListener('alpine:init', () => {
       // Check API health and load markets
       await this.checkConnection();
       await this.loadMarkets();
+
+      // Load signals if both market and strategy are selected after init
+      if (this.selectedMarket && this.selectedStrategy) {
+        await this.loadSignals();
+      }
 
       // Start auto-refresh
       if (this.autoRefresh) {
@@ -710,6 +741,7 @@ document.addEventListener('alpine:init', () => {
     async loadSignals() {
       if (!this.selectedMarket || !this.selectedStrategy) return;
 
+      this.signalsLoading = true;
       try {
         const res = await fetch(`/api/signals/${this.selectedMarket}/${this.selectedStrategy}`);
         const data = await res.json();
@@ -722,6 +754,8 @@ document.addEventListener('alpine:init', () => {
         }
       } catch (e) {
         console.error('[Live] Error loading signals:', e);
+      } finally {
+        this.signalsLoading = false;
       }
     },
 

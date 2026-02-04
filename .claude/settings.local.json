@@ -19,7 +19,10 @@
       "Bash(curl:*)",
       "Bash(python3:*)",
       "Bash(pkill:*)",
-      "Bash(python -m py_compile:*)"
+      "Bash(python -m py_compile:*)",
+      "Bash(netstat:*)",
+      "Bash(ss:*)",
+      "Bash(lsof:*)"
     ]
   }
 }

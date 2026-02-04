@@ -110,12 +110,12 @@
         </svg>
       </button>
       <div class="mobile-nav-links">
-        <a href="index.html" class="mobile-nav-link">Overview</a>
-        <a href="strategies.html" class="mobile-nav-link">Strategies</a>
-        <a href="markets.html" class="mobile-nav-link">Markets</a>
-        <a href="backtests.html" class="mobile-nav-link">Backtests</a>
-        <a href="live.html" class="mobile-nav-link active">Live</a>
-        <a href="comparison.html" class="mobile-nav-link">Comparison</a>
+        <a href="index.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Overview</a>
+        <a href="strategies.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Strategies</a>
+        <a href="markets.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Markets</a>
+        <a href="backtests.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Backtests</a>
+        <a href="live.html" class="mobile-nav-link active" @click="$store.app.closeMobileMenu()">Live</a>
+        <a href="comparison.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Comparison</a>
       </div>
     </div>
   </div>
@@ -160,6 +160,21 @@
     <section class="container mb-6">
       <div class="card animate-fade-in-up stagger-2">
         <div class="card-body">
+          <!-- Category Filter Pills -->
+          <div class="mb-4">
+            <label class="text-sm font-medium text-muted mb-2 block">Filter by Category</label>
+            <div class="flex flex-wrap gap-2">
+              <template x-for="cat in categories" :key="cat">
+                <button
+                  class="pill"
+                  :class="{ 'active': selectedCategory === cat }"
+                  @click="setCategory(cat)"
+                  x-text="cat === 'all' ? 'All' : cat">
+                </button>
+              </template>
+            </div>
+          </div>
+
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
             <!-- Market Selector -->
             <div>
@@ -168,10 +183,10 @@
                 x-model="selectedMarket"
                 @change="onMarketChange()"
                 class="w-full px-4 py-3 bg-secondary text-primary rounded-lg border border-color focus:border-primary-500 focus:outline-none font-mono text-sm"
-                :disabled="loading || markets.length === 0"
+                :disabled="loading || filteredMarkets.length === 0"
               >
                 <option value="">-- Select a market --</option>
-                <template x-for="market in markets" :key="market.ticker || market.id">
+                <template x-for="market in filteredMarkets" :key="market.ticker || market.id">
                   <option :value="market.ticker || market.id" x-text="market.title + ' (' + ((market.yesPrice || 0) * 100).toFixed(0) + '¢)'"></option>
                 </template>
               </select>
@@ -225,8 +240,8 @@
       </div>
     </section>
 
-    <!-- Loading State -->
-    <section class="container mb-8" x-show="loading && !marketData">
+    <!-- Loading State (only show when loading and no data yet) -->
+    <section class="container mb-8" x-show="loading && !marketData" x-cloak>
       <div class="card">
         <div class="card-body flex items-center justify-center py-16">
           <div class="spinner spinner-lg"></div>
@@ -235,8 +250,8 @@
       </div>
     </section>
 
-    <!-- No Market Selected -->
-    <section class="container mb-8" x-show="!selectedMarket && !loading">
+    <!-- No Market Selected (only show when not loading and no market selected) -->
+    <section class="container mb-8" x-show="!selectedMarket && !loading && markets.length > 0" x-cloak>
       <div class="card">
         <div class="card-body empty-state">
           <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -252,7 +267,7 @@
     </section>
 
     <!-- Market Data Display -->
-    <template x-if="marketData && selectedMarket">
+    <template x-if="marketData && selectedMarket && !loading">
       <div>
         <!-- Current Status Cards -->
         <section class="container mb-6">
@@ -322,7 +337,7 @@
         </section>
 
         <!-- Signal History -->
-        <section class="container mb-8" x-show="signals.length > 0">
+        <section class="container mb-8" x-show="signals.length > 0 && !signalsLoading">
           <div class="card animate-fade-in-up">
             <div class="card-header">
               <h2 class="text-xl font-semibold">Signal History</h2>
@@ -358,8 +373,8 @@
           </div>
         </section>
 
-        <!-- No Signals -->
-        <section class="container mb-8" x-show="selectedStrategy && signals.length === 0 && !loading && !noDataForMarket">
+        <!-- No Signals (only when we have market data, strategy selected, done loading signals, and no data issues) -->
+        <section class="container mb-8" x-show="selectedStrategy && signals.length === 0 && !loading && !signalsLoading && !noDataForMarket && marketData" x-cloak>
           <div class="card">
             <div class="card-body text-center py-8">
               <p class="text-muted">No signals generated yet. The strategy is monitoring the market...</p>
@@ -367,8 +382,8 @@
           </div>
         </section>
 
-        <!-- No Data For Market Warning -->
-        <section class="container mb-8" x-show="noDataForMarket && !loading">
+        <!-- No Data For Market Warning (only when there's a data issue and not loading) -->
+        <section class="container mb-8" x-show="noDataForMarket && !loading && !signalsLoading" x-cloak>
           <div class="card" style="border-color: var(--amber-500);">
             <div class="card-body">
               <div class="flex items-center gap-3 text-warning">

@@ -312,12 +312,31 @@ def transform_to_ohlcv(history: List[Dict]) -> List[Dict]:
 def transform_market_data(market: Dict) -> Dict:
     """Transform Kalshi market data to dashboard format."""
     ticker = market.get('ticker', '')
+
+    # Infer category from ticker prefix since API doesn't always include it
+    category = market.get('category', market.get('series_ticker', ''))
+    if not category:
+        ticker_prefix = ticker.split('-')[0] if '-' in ticker else ticker
+        category_map = {
+            'KXFED': 'Economics',
+            'KXGDP': 'Economics',
+            'KXCPI': 'Economics',
+            'KXJOBS': 'Economics',
+            'KXINX': 'Indices',
+            'KXBTC': 'Crypto',
+            'KXETH': 'Crypto',
+            'KXPRES': 'Politics',
+            'KXSENATE': 'Politics',
+            'KXHOUSE': 'Politics',
+        }
+        category = category_map.get(ticker_prefix, 'Other')
+
     return {
         'id': ticker,
         'ticker': ticker,  # Include both for frontend compatibility
         'title': market.get('title', ''),
         'subtitle': market.get('subtitle', ''),
-        'category': market.get('category', market.get('series_ticker', '')),
+        'category': category,
         'yesPrice': market.get('yes_bid', 0) / 100,
         'noPrice': market.get('no_bid', 0) / 100,
         'volume': market.get('volume', 0),

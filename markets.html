@@ -107,12 +107,12 @@
         </svg>
       </button>
       <div class="mobile-nav-links">
-        <a href="index.html" class="mobile-nav-link">Overview</a>
-        <a href="strategies.html" class="mobile-nav-link">Strategies</a>
-        <a href="markets.html" class="mobile-nav-link active">Markets</a>
-        <a href="backtests.html" class="mobile-nav-link">Backtests</a>
-        <a href="comparison.html" class="mobile-nav-link">Comparison</a>
-        <a href="live.html" class="mobile-nav-link">Live</a>
+        <a href="index.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Overview</a>
+        <a href="strategies.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Strategies</a>
+        <a href="markets.html" class="mobile-nav-link active" @click="$store.app.closeMobileMenu()">Markets</a>
+        <a href="backtests.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Backtests</a>
+        <a href="comparison.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Comparison</a>
+        <a href="live.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Live</a>
       </div>
     </div>
   </div>
