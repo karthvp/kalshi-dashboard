@@ -405,10 +405,27 @@ class ChartManager {
   }
 }
 
-// Create global instance
-window.chartManager = new ChartManager();
+// Create global instance only if LightweightCharts is available
+if (typeof LightweightCharts !== 'undefined') {
+  window.chartManager = new ChartManager();
 
-// Clean up on page unload
-window.addEventListener('beforeunload', () => {
-  window.chartManager.destroyAll();
-});
+  // Clean up on page unload
+  window.addEventListener('beforeunload', () => {
+    window.chartManager.destroyAll();
+  });
+} else {
+  console.warn('[ChartManager] LightweightCharts library not loaded - charts will be disabled');
+  // Create a stub chartManager that does nothing
+  window.chartManager = {
+    charts: new Map(),
+    createEquityChart: () => null,
+    createCandlestickChart: () => null,
+    createSparkline: () => null,
+    createBarChart: () => null,
+    initBacktestCharts: () => null,
+    highlightTrade: () => null,
+    updateTheme: () => null,
+    destroy: () => null,
+    destroyAll: () => null
+  };
+}

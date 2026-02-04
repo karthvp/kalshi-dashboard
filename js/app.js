@@ -326,6 +326,14 @@ document.addEventListener('alpine:init', () => {
     },
 
     initCharts() {
+      // Check if LightweightCharts library loaded
+      if (typeof LightweightCharts === 'undefined') {
+        console.warn('[Backtests] LightweightCharts not available - showing placeholders');
+        this.showChartPlaceholder('candlestick-chart', 'Charts unavailable - external library failed to load');
+        this.showChartPlaceholder('equity-chart', 'Charts unavailable - external library failed to load');
+        return;
+      }
+
       if (!window.chartManager) {
         console.warn('[Backtests] ChartManager not available');
         return;
@@ -351,6 +359,23 @@ document.addEventListener('alpine:init', () => {
       // Initialize equity curve
       if (equityData.length > 0) {
         window.chartManager.createEquityChart('equity-chart', equityData);
+      }
+    },
+
+    showChartPlaceholder(containerId, message) {
+      const container = document.getElementById(containerId);
+      if (container) {
+        container.innerHTML = `
+          <div style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); font-size: 14px; text-align: center; padding: 2rem;">
+            <div>
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin: 0 auto 1rem; opacity: 0.5;">
+                <path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>
+              </svg>
+              <p>${message}</p>
+              <p style="margin-top: 0.5rem; font-size: 12px;">Try refreshing the page</p>
+            </div>
+          </div>
+        `;
       }
     },
 
