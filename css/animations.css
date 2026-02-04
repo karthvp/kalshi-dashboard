@@ -244,27 +244,27 @@
 /* Animation Classes */
 
 .animate-fade-in {
-  animation: fadeIn var(--transition-base) ease-out forwards;
+  animation: fadeIn var(--animation-duration-base) ease-out forwards;
 }
 
 .animate-fade-in-up {
-  animation: fadeInUp var(--transition-base) ease-out forwards;
+  animation: fadeInUp var(--animation-duration-base) ease-out forwards;
 }
 
 .animate-fade-in-down {
-  animation: fadeInDown var(--transition-base) ease-out forwards;
+  animation: fadeInDown var(--animation-duration-base) ease-out forwards;
 }
 
 .animate-fade-in-scale {
-  animation: fadeInScale var(--transition-base) ease-out forwards;
+  animation: fadeInScale var(--animation-duration-base) ease-out forwards;
 }
 
 .animate-slide-in-left {
-  animation: slideInLeft var(--transition-base) ease-out forwards;
+  animation: slideInLeft var(--animation-duration-base) ease-out forwards;
 }
 
 .animate-slide-in-right {
-  animation: slideInRight var(--transition-base) ease-out forwards;
+  animation: slideInRight var(--animation-duration-base) ease-out forwards;
 }
 
 .animate-pulse {
