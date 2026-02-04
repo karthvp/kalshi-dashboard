@@ -27,7 +27,8 @@
       "WebFetch(domain:docs.kalshi.com)",
       "Bash(node:*)",
       "Bash(python -c:*)",
-      "Bash(env)"
+      "Bash(env)",
+      "Bash(nix-env:*)"
     ]
   }
 }

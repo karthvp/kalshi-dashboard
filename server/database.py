@@ -3,24 +3,65 @@ Database module for TimescaleDB connection and schema management.
 Stores historical market data for analysis and backtesting.
 """
 import os
+import logging
 import psycopg2
+from psycopg2 import pool
 from psycopg2.extras import RealDictCursor
 from contextlib import contextmanager
+
+logger = logging.getLogger(__name__)
 
 # Database URL from environment
 DATABASE_URL = os.environ.get('DATABASE_URL', '')
 
+# Connection pool (singleton)
+_connection_pool = None
+
+
+def _get_pool():
+    """Get or create connection pool."""
+    global _connection_pool
+    if _connection_pool is None and DATABASE_URL:
+        try:
+            _connection_pool = pool.ThreadedConnectionPool(
+                minconn=2,
+                maxconn=10,
+                dsn=DATABASE_URL
+            )
+            logger.info("[Database] Connection pool created (min=2, max=10)")
+        except Exception as e:
+            logger.error(f"[Database] Failed to create connection pool: {e}")
+            return None
+    return _connection_pool
+
 
 def get_connection():
-    """Get database connection."""
+    """Get database connection from pool."""
     if not DATABASE_URL:
         return None
-    return psycopg2.connect(DATABASE_URL)
+    p = _get_pool()
+    if p:
+        try:
+            return p.getconn()
+        except Exception as e:
+            logger.error(f"[Database] Failed to get connection from pool: {e}")
+            return None
+    return None
+
+
+def _return_connection(conn):
+    """Return connection to pool."""
+    p = _get_pool()
+    if p and conn:
+        try:
+            p.putconn(conn)
+        except Exception as e:
+            logger.error(f"[Database] Failed to return connection to pool: {e}")
 
 
 @contextmanager
 def get_cursor(dict_cursor=False):
-    """Context manager for database cursor."""
+    """Context manager for database cursor with connection pooling."""
     conn = get_connection()
     if not conn:
         yield None
@@ -35,7 +76,7 @@ def get_cursor(dict_cursor=False):
         conn.rollback()
         raise e
     finally:
-        conn.close()
+        _return_connection(conn)
 
 
 def init_schema():

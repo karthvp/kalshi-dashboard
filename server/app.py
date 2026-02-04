@@ -5,6 +5,15 @@ Includes background data collection and Telegram alerts
 """
 import sys
 import os
+import logging
+import threading
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s [%(levelname)s] %(name)s: %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 # Get absolute path to project root (parent of server directory)
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,6 +25,15 @@ from flask import Flask, jsonify, send_from_directory, request
 from flask_cors import CORS
 from functools import lru_cache
 import time
+
+# Try to import flask-limiter (optional - degrades gracefully)
+try:
+    from flask_limiter import Limiter
+    from flask_limiter.util import get_remote_address
+    LIMITER_AVAILABLE = True
+except ImportError:
+    LIMITER_AVAILABLE = False
+    logger.warning("[Server] flask-limiter not installed, rate limiting disabled")
 
 from backtester.kalshi_api import KalshiClient, transform_to_ohlcv, transform_market_data
 
@@ -35,13 +53,64 @@ except ImportError:
 app = Flask(__name__, static_folder=PROJECT_ROOT)
 CORS(app)
 
+# Initialize rate limiter (if available)
+if LIMITER_AVAILABLE:
+    limiter = Limiter(
+        app=app,
+        key_func=get_remote_address,
+        default_limits=["100 per minute"],
+        storage_uri="memory://"
+    )
+    logger.info("[Server] Rate limiting enabled")
+else:
+    limiter = None
+
+
+# ============================================
+# Input Validation Helpers
+# ============================================
+
+def validate_ticker(ticker: str) -> bool:
+    """Validate ticker format - alphanumeric with hyphens/underscores, max 100 chars."""
+    if not ticker or len(ticker) > 100:
+        return False
+    return ticker.replace('-', '').replace('_', '').isalnum()
+
+
+def validate_limit(limit: int, max_val: int = 1000, default: int = 50) -> int:
+    """Validate and bound a limit parameter."""
+    try:
+        return max(1, min(int(limit), max_val))
+    except (ValueError, TypeError):
+        return default
+
+
+def validate_strategy_id(strategy_id: str) -> bool:
+    """Validate strategy ID."""
+    valid_strategies = {
+        'vwap-reversion', 'rsi-divergence', 'momentum-breakout',
+        'volume-spike', 'mean-reversion-bands', 'scalping-spread',
+        'breakout-consolidation', 'pairs-arbitrage', 'trend-following-ema',
+        'news-momentum', 'default'
+    }
+    return strategy_id in valid_strategies or strategy_id.replace('-', '').isalnum()
+
+
+def rate_limit(limit_string):
+    """Decorator to apply rate limiting if available."""
+    def decorator(f):
+        if limiter:
+            return limiter.limit(limit_string)(f)
+        return f
+    return decorator
+
 # ============================================
 # Initialize Services
 # ============================================
 
 # Initialize database schema (if configured)
 if db_configured():
-    print("[Server] Database configured, initializing schema...")
+    logger.info("[Server] Database configured, initializing schema...")
     init_schema()
 
 # Initialize Telegram notifier
@@ -64,19 +133,27 @@ def get_api():
     if api is None:
         try:
             api = KalshiClient()
-            print("[Server] Kalshi API client initialized")
+            logger.info("[Server] Kalshi API client initialized")
         except Exception as e:
-            print(f"[Server] Failed to initialize Kalshi API: {e}")
+            logger.error(f"[Server] Failed to initialize Kalshi API: {e}")
     return api
 
 
-# Cache market list for 5 minutes
+# Cache market list for 5 minutes (thread-safe)
 _markets_cache = {'data': None, 'timestamp': 0}
+_cache_lock = threading.Lock()
 CACHE_TTL = 300  # 5 minutes
 
 def get_cached_markets():
     """Get markets with caching. Filters inactive markets and provides fallback."""
     now = time.time()
+
+    # Check cache (thread-safe read)
+    with _cache_lock:
+        if _markets_cache['data'] is not None and (now - _markets_cache['timestamp']) <= CACHE_TTL:
+            return _markets_cache['data']
+
+    # Cache miss - fetch outside lock to avoid blocking
     if _markets_cache['data'] is None or (now - _markets_cache['timestamp']) > CACHE_TTL:
         client = get_api()
         active_markets = []
@@ -111,7 +188,7 @@ def get_cached_markets():
                                 active_markets.append(transformed)
                                 seen_tickers.add(ticker)
                 except Exception as e:
-                    print(f"[Server] Error fetching series {series}: {e}")
+                    logger.error(f"[Server] Error fetching series {series}: {e}")
 
             # Also try the general endpoint for any other active markets
             try:
@@ -125,18 +202,20 @@ def get_cached_markets():
                             active_markets.append(transformed)
                             seen_tickers.add(ticker)
             except Exception as e:
-                print(f"[Server] Error fetching general markets: {e}")
+                logger.error(f"[Server] Error fetching general markets: {e}")
 
-            print(f"[Server] Found {len(active_markets)} active markets with prices")
+            logger.info(f"[Server] Found {len(active_markets)} active markets with prices")
 
         # Fallback to demo data if no active markets found
         if not active_markets:
-            print("[Server] No active markets from API, using demo data")
+            logger.info("[Server] No active markets from API, using demo data")
             active_markets = get_demo_markets()
 
-        _markets_cache['data'] = active_markets
-        _markets_cache['timestamp'] = now
-        print(f"[Server] Cached {len(_markets_cache['data'])} markets")
+        # Update cache (thread-safe)
+        with _cache_lock:
+            _markets_cache['data'] = active_markets
+            _markets_cache['timestamp'] = time.time()
+        logger.info(f"[Server] Cached {len(active_markets)} markets")
 
     return _markets_cache['data'] or []
 
@@ -269,6 +348,7 @@ def get_demo_markets():
 # ============================================
 
 @app.route('/api/markets')
+@rate_limit("30 per minute")
 def api_get_markets():
     """Get list of active markets from Kalshi."""
     try:
@@ -294,12 +374,18 @@ def api_get_markets():
             'isDemo': is_demo
         })
     except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
+        logger.exception("Error fetching markets")
+        return jsonify({'success': False, 'error': 'Failed to fetch markets'}), 500
 
 
 @app.route('/api/market/<ticker>')
+@rate_limit("60 per minute")
 def api_get_market(ticker):
     """Get market details and recent price history."""
+    # Input validation
+    if not validate_ticker(ticker):
+        return jsonify({'success': False, 'error': 'Invalid ticker format'}), 400
+
     try:
         # Check if this is a demo market
         if ticker.startswith('DEMO-'):
@@ -319,7 +405,7 @@ def api_get_market(ticker):
 
         # If no history, generate demo data for visualization
         if not ohlcv:
-            print(f"[Server] No history for {ticker}, generating demo data")
+            logger.info(f"[Server] No history for {ticker}, generating demo data")
             ohlcv = generate_demo_ohlcv(market.get('yes_bid', 50) / 100, seed=hash(ticker))
 
         # Get orderbook for bid/ask
@@ -332,7 +418,8 @@ def api_get_market(ticker):
             'orderbook': orderbook
         })
     except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
+        logger.exception(f"Error fetching market {ticker}")
+        return jsonify({'success': False, 'error': 'Failed to fetch market data'}), 500
 
 
 def get_demo_market_data(ticker):
@@ -414,8 +501,15 @@ def generate_demo_ohlcv(base_price, periods=100, seed=None):
 
 
 @app.route('/api/signals/<ticker>/<strategy_id>')
+@rate_limit("30 per minute")
 def api_get_signals(ticker, strategy_id):
     """Generate strategy signals for a market."""
+    # Input validation
+    if not validate_ticker(ticker):
+        return jsonify({'success': False, 'error': 'Invalid ticker format'}), 400
+    if not validate_strategy_id(strategy_id):
+        return jsonify({'success': False, 'error': 'Invalid strategy ID'}), 400
+
     try:
         ohlcv = []
 
@@ -453,9 +547,8 @@ def api_get_signals(ticker, strategy_id):
             'metrics': signals['metrics']
         })
     except Exception as e:
-        import traceback
-        traceback.print_exc()
-        return jsonify({'success': False, 'error': str(e)}), 500
+        logger.exception(f"Error generating signals for {ticker}/{strategy_id}")
+        return jsonify({'success': False, 'error': 'Failed to generate signals'}), 500
 
 
 def generate_strategy_signals(strategy_id: str, ohlcv: list) -> dict:
@@ -824,9 +917,10 @@ def generate_strategy_signals(strategy_id: str, ohlcv: list) -> dict:
 # ============================================
 
 @app.route('/api/alerts')
+@rate_limit("30 per minute")
 def api_get_alerts():
     """Get recent alerts."""
-    limit = request.args.get('limit', 50, type=int)
+    limit = validate_limit(request.args.get('limit', 50, type=int), max_val=100)
     return jsonify({
         'success': True,
         'alerts': alert_manager.get_recent_alerts(limit),
@@ -861,6 +955,7 @@ def api_scanner_status():
 
 
 @app.route('/api/scanner/start', methods=['POST'])
+@rate_limit("5 per minute")
 def api_start_scanner():
     """Start the background scanner."""
     global market_scanner, data_collector, services_started
@@ -881,6 +976,7 @@ def api_start_scanner():
 
 
 @app.route('/api/scanner/stop', methods=['POST'])
+@rate_limit("5 per minute")
 def api_stop_scanner():
     """Stop the background scanner."""
     if market_scanner:
@@ -896,6 +992,7 @@ def api_stop_scanner():
 
 
 @app.route('/api/database/stats')
+@rate_limit("30 per minute")
 def api_database_stats():
     """Get database statistics."""
     if not db_configured():
@@ -911,22 +1008,28 @@ def api_database_stats():
             'stats': stats
         })
     except Exception as e:
+        logger.exception("Error fetching database stats")
         return jsonify({
             'success': False,
-            'error': str(e)
-        })
+            'error': 'Failed to fetch database statistics'
+        }), 500
 
 
 @app.route('/api/database/history/<ticker>')
+@rate_limit("30 per minute")
 def api_get_history(ticker):
     """Get price history from database."""
+    # Input validation
+    if not validate_ticker(ticker):
+        return jsonify({'success': False, 'error': 'Invalid ticker format'}), 400
+
     if not db_configured():
         return jsonify({
             'success': False,
             'error': 'Database not configured'
         })
 
-    hours = request.args.get('hours', 24, type=int)
+    hours = validate_limit(request.args.get('hours', 24, type=int), max_val=720, default=24)
     try:
         history = get_price_history(ticker, hours)
         return jsonify({
@@ -936,23 +1039,34 @@ def api_get_history(ticker):
             'count': len(history)
         })
     except Exception as e:
+        logger.exception(f"Error fetching history for {ticker}")
         return jsonify({
             'success': False,
-            'error': str(e)
-        })
+            'error': 'Failed to fetch price history'
+        }), 500
 
 
 @app.route('/api/database/ohlcv/<ticker>')
+@rate_limit("30 per minute")
 def api_get_db_ohlcv(ticker):
     """Get OHLCV candles from database."""
+    # Input validation
+    if not validate_ticker(ticker):
+        return jsonify({'success': False, 'error': 'Invalid ticker format'}), 400
+
     if not db_configured():
         return jsonify({
             'success': False,
             'error': 'Database not configured'
         })
 
+    # Validate interval (5, 15, 30, 60, 240 minutes)
     interval = request.args.get('interval', 60, type=int)
-    limit = request.args.get('limit', 100, type=int)
+    valid_intervals = [5, 15, 30, 60, 240]
+    if interval not in valid_intervals:
+        interval = 60
+
+    limit = validate_limit(request.args.get('limit', 100, type=int), max_val=500, default=100)
 
     try:
         candles = get_ohlcv_candles(ticker, interval, limit)
@@ -964,10 +1078,11 @@ def api_get_db_ohlcv(ticker):
             'count': len(candles)
         })
     except Exception as e:
+        logger.exception(f"Error fetching OHLCV for {ticker}")
         return jsonify({
             'success': False,
-            'error': str(e)
-        })
+            'error': 'Failed to fetch OHLCV candles'
+        }), 500
 
 
 def _get_market_ohlcv(ticker):
@@ -1020,11 +1135,11 @@ def _start_services():
     # Auto-start if database or telegram is configured
     if db_configured():
         data_collector.start()
-        print("[Server] Data collector started (database configured)")
+        logger.info("[Server] Data collector started (database configured)")
 
     if telegram_notifier.enabled:
         market_scanner.start()
-        print("[Server] Market scanner started (Telegram configured)")
+        logger.info("[Server] Market scanner started (Telegram configured)")
 
     services_started = True
 
@@ -1069,26 +1184,25 @@ def health_check():
 
 
 if __name__ == '__main__':
-    import os
     port = int(os.environ.get('PORT', 3000))
-    print(f"[Server] Starting Flask server on port {port}...")
-    print("[Server] API endpoints:")
-    print("  GET /api/markets - List active markets")
-    print("  GET /api/market/<ticker> - Market details + history")
-    print("  GET /api/signals/<ticker>/<strategy> - Strategy signals")
-    print("  GET /api/health - Health check")
-    print("  GET /api/alerts - Recent alerts")
-    print("  GET /api/alerts/test - Send test Telegram alert")
-    print("  GET /api/scanner/status - Scanner & collector status")
-    print("  POST /api/scanner/start - Start background services")
-    print("  POST /api/scanner/stop - Stop background services")
-    print("  GET /api/database/stats - Database statistics")
-    print("  GET /api/database/history/<ticker> - Price history from DB")
-    print("")
-    print("[Server] Environment variables:")
-    print(f"  DATABASE_URL: {'configured' if db_configured() else 'not set'}")
-    print(f"  TELEGRAM_BOT_TOKEN: {'configured' if telegram_notifier.enabled else 'not set'}")
-    print(f"  TELEGRAM_CHAT_ID: {'configured' if telegram_notifier.enabled else 'not set'}")
+    logger.info(f"[Server] Starting Flask server on port {port}...")
+    logger.info("[Server] API endpoints:")
+    logger.info("  GET /api/markets - List active markets")
+    logger.info("  GET /api/market/<ticker> - Market details + history")
+    logger.info("  GET /api/signals/<ticker>/<strategy> - Strategy signals")
+    logger.info("  GET /api/health - Health check")
+    logger.info("  GET /api/alerts - Recent alerts")
+    logger.info("  GET /api/alerts/test - Send test Telegram alert")
+    logger.info("  GET /api/scanner/status - Scanner & collector status")
+    logger.info("  POST /api/scanner/start - Start background services")
+    logger.info("  POST /api/scanner/stop - Stop background services")
+    logger.info("  GET /api/database/stats - Database statistics")
+    logger.info("  GET /api/database/history/<ticker> - Price history from DB")
+    logger.info("")
+    logger.info("[Server] Environment variables:")
+    logger.info(f"  DATABASE_URL: {'configured' if db_configured() else 'not set'}")
+    logger.info(f"  TELEGRAM_BOT_TOKEN: {'configured' if telegram_notifier.enabled else 'not set'}")
+    logger.info(f"  TELEGRAM_CHAT_ID: {'configured' if telegram_notifier.enabled else 'not set'}")
 
     # Start background services
     _start_services()

@@ -25,11 +25,22 @@ class AlertManager:
         """
         self.notifier = notifier
         self.min_confidence = min_confidence
-        self.last_alert_time: Dict[str, float] = defaultdict(float)
+        self.last_alert_time: Dict[str, float] = {}
         self.alert_cooldown = 3600  # 1 hour between alerts for same market
+        self.cooldown_ttl = 7200  # 2 hours - clean up old entries
         self.alerts_sent: List[dict] = []
         self.alerts_skipped = 0
         self.lock = threading.Lock()
+
+    def _cleanup_old_cooldowns(self):
+        """Remove cooldown entries older than TTL to prevent memory leaks."""
+        now = time.time()
+        cutoff = now - self.cooldown_ttl
+        with self.lock:
+            self.last_alert_time = {
+                k: v for k, v in self.last_alert_time.items()
+                if v > cutoff
+            }
 
     def process_signal(
         self,
@@ -51,6 +62,10 @@ class AlertManager:
             True if alert was sent
         """
         market_id = market.get('id') or market.get('ticker', 'unknown')
+
+        # Periodic cleanup of old cooldown entries (every 500 entries)
+        if len(self.last_alert_time) > 500:
+            self._cleanup_old_cooldowns()
 
         # Calculate confidence
         confidence, indicators = calculate_signal_strength(strategy_id, ohlcv, signal)
