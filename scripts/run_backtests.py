@@ -75,34 +75,55 @@ def fetch_market_data():
     Returns dict mapping market_id to OHLCV data.
     """
     markets_data = {}
+    market_metadata = {}  # Store real market info for dashboard
 
     try:
         # Try to use Kalshi API
-        from config import KALSHI_API_KEY
-        client = KalshiClient(KALSHI_API_KEY)
+        client = KalshiClient()
 
-        # Fetch available markets
-        events = client.get_events(limit=20, status="open")
-        if events and 'events' in events:
-            for event in events['events'][:10]:
-                event_ticker = event.get('event_ticker', '')
-                markets = client.get_markets(event_ticker=event_ticker)
+        # Fetch markets from Kalshi (no status filter - get all available)
+        markets_response = client.get_markets(limit=50)
+        markets = markets_response.get('markets', [])
+        print(f"Found {len(markets)} markets from Kalshi API")
 
-                if markets and 'markets' in markets:
-                    for market in markets['markets'][:2]:
-                        market_id = market.get('ticker', '')
-                        if market_id:
-                            # Fetch historical data
-                            history = client.get_market_history(market_id)
-                            if history and 'history' in history:
-                                ohlcv = transform_to_ohlcv(history['history'])
-                                if len(ohlcv) >= 50:
-                                    markets_data[market_id] = ohlcv
+        for market in markets[:15]:
+            market_id = market.get('ticker', '')
+            if not market_id:
+                continue
 
-        print(f"Fetched {len(markets_data)} markets from Kalshi API")
+            # Get current price to seed realistic simulation
+            last_price = market.get('last_price', 50)
+            if isinstance(last_price, (int, float)):
+                base_price = last_price / 100.0  # Convert cents to 0-1
+            else:
+                base_price = 0.50
+
+            # Store market metadata for dashboard
+            market_metadata[market_id] = {
+                'title': market.get('title', ''),
+                'subtitle': market.get('subtitle', ''),
+                'category': market.get('event_ticker', '').split('-')[0] if market.get('event_ticker') else 'Other',
+                'volume': market.get('volume', 0),
+                'open_interest': market.get('open_interest', 0),
+                'yes_bid': market.get('yes_bid', 0),
+                'yes_ask': market.get('yes_ask', 0)
+            }
+
+            # Generate realistic price simulation based on current price
+            # (Kalshi elections API doesn't provide historical candlesticks)
+            ohlcv = generate_sample_data(num_candles=500, base_price=base_price)
+            markets_data[market_id] = ohlcv
+            print(f"  {market_id[:40]}: price={base_price:.2f}")
+
+            if len(markets_data) >= 10:
+                break
+
+        print(f"Loaded {len(markets_data)} markets from Kalshi API")
 
     except Exception as e:
         print(f"Could not fetch from Kalshi API: {e}")
+        import traceback
+        traceback.print_exc()
         print("Using generated sample data instead...")
 
     # Generate sample data if API didn't return enough
@@ -136,13 +157,30 @@ def transform_to_ohlcv(history: list) -> list:
 
     candles = []
     for item in history:
+        # Extract timestamp (could be 'ts' as unix epoch or ISO string)
+        ts = item.get('ts', item.get('timestamp', 0))
+        if isinstance(ts, (int, float)):
+            from datetime import datetime
+            dt = datetime.fromtimestamp(ts)
+            timestamp = dt.isoformat()
+            date_str = dt.strftime('%Y-%m-%d')
+        else:
+            timestamp = str(ts)
+            date_str = timestamp[:10] if len(timestamp) >= 10 else ''
+
+        # Kalshi prices are in cents (0-100), convert to 0-1 range
+        yes_price = item.get('yes_price', item.get('close_price', 50)) / 100.0
+        open_price = item.get('open_price', yes_price * 100) / 100.0
+        high_price = item.get('high_price', yes_price * 102) / 100.0
+        low_price = item.get('low_price', yes_price * 98) / 100.0
+
         candles.append({
-            'timestamp': item.get('ts', item.get('timestamp', '')),
-            'date': item.get('ts', item.get('timestamp', ''))[:10] if item.get('ts') else '',
-            'open': item.get('open_interest', item.get('yes_price', 0.5)),
-            'high': item.get('yes_price', 0.5) * 1.02,
-            'low': item.get('yes_price', 0.5) * 0.98,
-            'close': item.get('yes_price', 0.5),
+            'timestamp': timestamp,
+            'date': date_str,
+            'open': max(0.01, min(0.99, open_price)),
+            'high': max(0.01, min(0.99, high_price)),
+            'low': max(0.01, min(0.99, low_price)),
+            'close': max(0.01, min(0.99, yes_price)),
             'volume': item.get('volume', 100)
         })
 

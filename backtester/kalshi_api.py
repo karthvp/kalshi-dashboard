@@ -1,40 +1,116 @@
 """
 Kalshi API Client for fetching market data
+Uses RSA-PSS signature authentication (API v2)
 """
 import requests
 import time
+import base64
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Any
 import sys
 import os
 
+# Cryptography imports for RSA-PSS signing
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding
+from cryptography.hazmat.backends import default_backend
+
 # Add parent directory to path for config import
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 try:
-    from config import KALSHI_API_KEY, KALSHI_API_BASE_URL
+    from config import KALSHI_API_KEY, KALSHI_API_BASE_URL, KALSHI_PRIVATE_KEY_PATH
 except ImportError:
     KALSHI_API_KEY = os.environ.get('KALSHI_API_KEY', '')
     KALSHI_API_BASE_URL = "https://trading-api.kalshi.com/trade-api/v2"
+    KALSHI_PRIVATE_KEY_PATH = os.path.expanduser("~/.kalshi-private.key")
+
+
+def load_private_key(key_path: str):
+    """Load RSA private key from PEM file."""
+    with open(key_path, 'rb') as key_file:
+        private_key = serialization.load_pem_private_key(
+            key_file.read(),
+            password=None,
+            backend=default_backend()
+        )
+    return private_key
+
+
+def sign_request(private_key, timestamp: str, method: str, path: str) -> str:
+    """
+    Sign request using RSA-PSS with SHA-256.
+
+    Args:
+        private_key: RSA private key object
+        timestamp: Unix timestamp in milliseconds as string
+        method: HTTP method (GET, POST, etc.)
+        path: API path without query string (e.g., /trade-api/v2/markets)
+
+    Returns:
+        Base64-encoded signature
+    """
+    # Remove query string from path for signing
+    path_without_query = path.split('?')[0]
+
+    # Message format: timestamp + method + path
+    message = f"{timestamp}{method}{path_without_query}".encode('utf-8')
+
+    # Sign with RSA-PSS
+    signature = private_key.sign(
+        message,
+        padding.PSS(
+            mgf=padding.MGF1(hashes.SHA256()),
+            salt_length=padding.PSS.DIGEST_LENGTH
+        ),
+        hashes.SHA256()
+    )
+
+    return base64.b64encode(signature).decode('utf-8')
 
 
 class KalshiClient:
-    """Client for interacting with the Kalshi API."""
+    """Client for interacting with the Kalshi API using RSA-PSS authentication."""
 
-    def __init__(self, api_key: str = None):
+    def __init__(self, api_key: str = None, private_key_path: str = None):
         self.api_key = api_key or KALSHI_API_KEY
+        self.private_key_path = private_key_path or KALSHI_PRIVATE_KEY_PATH
         self.base_url = KALSHI_API_BASE_URL
         self.session = requests.Session()
         self.session.headers.update({
-            'Authorization': f'Bearer {self.api_key}',
             'Content-Type': 'application/json',
             'Accept': 'application/json'
         })
         self._rate_limit_remaining = 100
         self._rate_limit_reset = 0
 
+        # Load private key
+        try:
+            self.private_key = load_private_key(self.private_key_path)
+            print(f"[KalshiAPI] Private key loaded from {self.private_key_path}")
+        except Exception as e:
+            print(f"[KalshiAPI] Warning: Could not load private key: {e}")
+            self.private_key = None
+
+    def _get_auth_headers(self, method: str, path: str) -> Dict[str, str]:
+        """Generate authentication headers for a request."""
+        if not self.private_key:
+            raise ValueError("Private key not loaded - cannot authenticate")
+
+        # Timestamp in milliseconds
+        timestamp = str(int(time.time() * 1000))
+
+        # Sign the request
+        signature = sign_request(self.private_key, timestamp, method, path)
+
+        return {
+            'KALSHI-ACCESS-KEY': self.api_key,
+            'KALSHI-ACCESS-SIGNATURE': signature,
+            'KALSHI-ACCESS-TIMESTAMP': timestamp
+        }
+
     def _request(self, method: str, endpoint: str, params: Dict = None, data: Dict = None) -> Dict:
-        """Make a rate-limited request to the API."""
+        """Make an authenticated request to the API."""
         # Simple rate limiting
         if self._rate_limit_remaining < 5:
             sleep_time = max(0, self._rate_limit_reset - time.time())
@@ -43,17 +119,42 @@ class KalshiClient:
 
         url = f"{self.base_url}{endpoint}"
 
+        # Build full path for signing (includes /trade-api/v2 prefix)
+        full_path = f"/trade-api/v2{endpoint}"
+        if params:
+            query_string = '&'.join(f"{k}={v}" for k, v in params.items() if v is not None)
+            if query_string:
+                full_path = f"{full_path}?{query_string}"
+
         try:
-            response = self.session.request(method, url, params=params, json=data, timeout=30)
+            # Get authentication headers
+            auth_headers = self._get_auth_headers(method, full_path)
+
+            response = self.session.request(
+                method,
+                url,
+                params=params,
+                json=data,
+                headers=auth_headers,
+                timeout=30
+            )
 
             # Update rate limit info from headers
             self._rate_limit_remaining = int(response.headers.get('X-RateLimit-Remaining', 100))
             self._rate_limit_reset = int(response.headers.get('X-RateLimit-Reset', 0))
 
+            if response.status_code == 401:
+                print(f"[KalshiAPI] Authentication failed (401). Check API key and private key.")
+                print(f"[KalshiAPI] Response: {response.text[:500]}")
+                return {}
+
             response.raise_for_status()
             return response.json()
         except requests.exceptions.RequestException as e:
-            print(f"API request failed: {e}")
+            print(f"[KalshiAPI] Request failed: {e}")
+            if hasattr(e, 'response') and e.response is not None:
+                print(f"[KalshiAPI] Response status: {e.response.status_code}")
+                print(f"[KalshiAPI] Response body: {e.response.text[:500]}")
             return {}
 
     def get_events(self, status: str = None, series_ticker: str = None, limit: int = 100) -> List[Dict]:

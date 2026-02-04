@@ -1,40 +1,38 @@
 {
   "byStrategy": {
     "momentum-breakout": {
-      "Stop Loss": 9
+      "Stop Loss": 20
     },
     "volume-spike": {
-      "Take Profit": 8
+      "Take Profit": 10
     },
     "mean-reversion-bands": {
-      "Take Profit": 116,
-      "Stop Loss": 88
+      "Take Profit": 170,
+      "Stop Loss": 120
     },
     "trend-following-ema": {
-      "Stop Loss": 200,
-      "Take Profit": 32
+      "Stop Loss": 240,
+      "Take Profit": 40
     },
     "scalping-spread": {
-      "Take Profit": 24,
-      "Stop Loss": 8
+      "Take Profit": 40,
+      "Stop Loss": 10
     },
     "breakout-consolidation": {},
     "rsi-divergence": {
-      "Stop Loss": 6,
-      "Take Profit": 17
+      "Stop Loss": 30,
+      "Take Profit": 30
     },
     "vwap-reversion": {
-      "Stop Loss": 97,
-      "VWAP Target": 17,
-      "Take Profit": 177
+      "Take Profit": 220,
+      "Stop Loss": 130
     },
     "news-momentum": {
-      "Momentum Fade": 8,
-      "Stop Loss": 3
+      "Momentum Fade": 10
     },
     "pairs-arbitrage": {
-      "Spread Converged": 79,
-      "Take Profit": 66
+      "Spread Converged": 90,
+      "Take Profit": 80
     }
   }
 }

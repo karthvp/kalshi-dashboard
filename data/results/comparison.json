@@ -3,16 +3,16 @@
     {
       "id": "momentum-breakout",
       "name": "Momentum Breakout",
-      "total_trades": 9,
+      "total_trades": 20,
       "win_rate": 0.0,
-      "total_return_pct": -0.8,
+      "total_return_pct": -1.22,
       "max_drawdown_pct": 0.73,
-      "sharpe_ratio": -66.73
+      "sharpe_ratio": -50.37
     },
     {
       "id": "volume-spike",
       "name": "Volume Spike Reversal",
-      "total_trades": 8,
+      "total_trades": 10,
       "win_rate": 100.0,
       "total_return_pct": 1.25,
       "max_drawdown_pct": 0,
@@ -21,29 +21,29 @@
     {
       "id": "mean-reversion-bands",
       "name": "Bollinger Band Mean Reversion",
-      "total_trades": 204,
-      "win_rate": 56.9,
-      "total_return_pct": 13.76,
+      "total_trades": 290,
+      "win_rate": 58.6,
+      "total_return_pct": 19.66,
       "max_drawdown_pct": 0.9,
-      "sharpe_ratio": 2.9
+      "sharpe_ratio": 2.78
     },
     {
       "id": "trend-following-ema",
       "name": "Trend Following EMA",
-      "total_trades": 232,
-      "win_rate": 13.8,
-      "total_return_pct": -29.47,
+      "total_trades": 280,
+      "win_rate": 14.3,
+      "total_return_pct": -26.08,
       "max_drawdown_pct": 2.32,
-      "sharpe_ratio": -2.89
+      "sharpe_ratio": -2.85
     },
     {
       "id": "scalping-spread",
       "name": "Scalping Spread",
-      "total_trades": 32,
-      "win_rate": 75.0,
-      "total_return_pct": 0.66,
+      "total_trades": 50,
+      "win_rate": 80.0,
+      "total_return_pct": 0.98,
       "max_drawdown_pct": 0.45,
-      "sharpe_ratio": 5.6
+      "sharpe_ratio": 6.77
     },
     {
       "id": "breakout-consolidation",
@@ -57,94 +57,94 @@
     {
       "id": "rsi-divergence",
       "name": "RSI Divergence",
-      "total_trades": 23,
-      "win_rate": 73.9,
-      "total_return_pct": 2.14,
-      "max_drawdown_pct": 0.63,
-      "sharpe_ratio": 21.77
+      "total_trades": 60,
+      "win_rate": 50.0,
+      "total_return_pct": 1.55,
+      "max_drawdown_pct": 1.07,
+      "sharpe_ratio": 4.03
     },
     {
       "id": "vwap-reversion",
       "name": "VWAP Reversion",
-      "total_trades": 291,
-      "win_rate": 66.7,
-      "total_return_pct": 49.66,
-      "max_drawdown_pct": 0.74,
-      "sharpe_ratio": 4.18
+      "total_trades": 350,
+      "win_rate": 62.9,
+      "total_return_pct": 27.47,
+      "max_drawdown_pct": 0.84,
+      "sharpe_ratio": 2.66
     },
     {
       "id": "news-momentum",
       "name": "News Momentum",
-      "total_trades": 11,
-      "win_rate": 72.7,
-      "total_return_pct": 0.0,
-      "max_drawdown_pct": 0.92,
-      "sharpe_ratio": -6.75
+      "total_trades": 10,
+      "win_rate": 100.0,
+      "total_return_pct": 0.22,
+      "max_drawdown_pct": 0.2,
+      "sharpe_ratio": 0
     },
     {
       "id": "pairs-arbitrage",
       "name": "Pairs Arbitrage",
-      "total_trades": 145,
-      "win_rate": 84.8,
-      "total_return_pct": 18.65,
+      "total_trades": 170,
+      "win_rate": 88.2,
+      "total_return_pct": 16.6,
       "max_drawdown_pct": 1.95,
-      "sharpe_ratio": 12.23
+      "sharpe_ratio": 12.79
     }
   ],
   "rankings": {
     "by_return": [
       "vwap-reversion",
-      "pairs-arbitrage",
       "mean-reversion-bands",
+      "pairs-arbitrage",
       "rsi-divergence",
       "volume-spike",
       "scalping-spread",
-      "breakout-consolidation",
       "news-momentum",
+      "breakout-consolidation",
       "momentum-breakout",
       "trend-following-ema"
     ],
     "by_win_rate": [
       "volume-spike",
+      "news-momentum",
       "pairs-arbitrage",
       "scalping-spread",
-      "rsi-divergence",
-      "news-momentum",
       "vwap-reversion",
       "mean-reversion-bands",
+      "rsi-divergence",
       "trend-following-ema",
       "momentum-breakout",
       "breakout-consolidation"
     ],
     "by_sharpe": [
-      "rsi-divergence",
       "pairs-arbitrage",
       "scalping-spread",
-      "vwap-reversion",
+      "rsi-divergence",
       "mean-reversion-bands",
+      "vwap-reversion",
       "volume-spike",
       "breakout-consolidation",
-      "trend-following-ema",
       "news-momentum",
+      "trend-following-ema",
       "momentum-breakout"
     ],
     "by_drawdown": [
       "volume-spike",
       "breakout-consolidation",
+      "news-momentum",
       "scalping-spread",
-      "rsi-divergence",
       "momentum-breakout",
       "vwap-reversion",
       "mean-reversion-bands",
-      "news-momentum",
+      "rsi-divergence",
       "pairs-arbitrage",
       "trend-following-ema"
     ]
   },
   "insights": [
-    "Highest Return: VWAP Reversion (49.66%)",
+    "Highest Return: VWAP Reversion (27.47%)",
     "Best Win Rate: Volume Spike Reversal (100.0%)",
-    "Best Risk-Adjusted: RSI Divergence (Sharpe: 21.77)",
+    "Best Risk-Adjusted: Pairs Arbitrage (Sharpe: 12.79)",
     "Lowest Drawdown: Volume Spike Reversal (0%)"
   ]
 }
