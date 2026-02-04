@@ -893,27 +893,74 @@ document.addEventListener('alpine:init', () => {
   // Explore Markets Page Component
   Alpine.data('explore', () => ({
     metric: 'openInterest',      // 'openInterest' or 'volume'
-    platform: 'all',             // 'all', 'kalshi', 'polymarket', 'compare'
     timeframe: '2w',
     breadcrumbs: [],
     currentView: null,
+    rootData: null,              // Store root data for navigation
     treemap: null,
     timeline: null,
+    loading: true,
+    error: null,
+    isDemo: false,
     loaded: false,
 
-    init() {
+    async init() {
       console.log('[Explore] Initializing...');
 
-      // Set initial data
-      this.currentView = this.getDataForMetric();
-      this.breadcrumbs = [{ name: 'All Markets', value: this.calculateTotal(this.currentView) }];
+      // Load data from API
+      await this.loadData();
 
-      // Initialize treemap after DOM is ready
+      // Initialize timeline after DOM is ready
       this.$nextTick(() => {
-        this.initTreemap();
         this.initTimeline();
         this.loaded = true;
       });
+    },
+
+    async loadData() {
+      this.loading = true;
+      this.error = null;
+
+      try {
+        const res = await fetch(`/api/explore/categories?metric=${this.metric}`);
+        const data = await res.json();
+
+        if (data.success) {
+          this.rootData = data.data;
+          this.currentView = data.data;
+          this.isDemo = data.isDemo || false;
+          this.breadcrumbs = [{ name: 'All Markets', value: this.calculateTotal(data.data) }];
+
+          // Initialize or update treemap
+          this.$nextTick(() => {
+            this.initTreemap();
+          });
+
+          console.log('[Explore] Loaded', data.data.children?.length || 0, 'categories');
+        } else {
+          this.error = data.error || 'Failed to load market data';
+          console.error('[Explore] API error:', this.error);
+        }
+      } catch (e) {
+        this.error = 'Failed to connect to server. Make sure the Flask API is running.';
+        console.error('[Explore] Error loading data:', e);
+
+        // Fallback to static data if available
+        if (window.MARKET_CATEGORIES_DATA) {
+          console.log('[Explore] Using fallback static data');
+          this.rootData = window.MARKET_CATEGORIES_DATA;
+          this.currentView = window.MARKET_CATEGORIES_DATA;
+          this.breadcrumbs = [{ name: 'All Markets', value: this.calculateTotal(this.currentView) }];
+          this.error = null;
+          this.isDemo = true;
+
+          this.$nextTick(() => {
+            this.initTreemap();
+          });
+        }
+      } finally {
+        this.loading = false;
+      }
     },
 
     initTreemap() {
@@ -923,9 +970,17 @@ document.addEventListener('alpine:init', () => {
         return;
       }
 
-      // Create treemap instance
-      this.treemap = new TreemapChart('treemap-container');
-      this.treemap.setOnDrillDown((data) => this.drillDown(data));
+      if (!this.currentView) {
+        console.warn('[Explore] No data to render');
+        return;
+      }
+
+      // Create treemap instance if not exists
+      if (!this.treemap) {
+        this.treemap = new TreemapChart('treemap-container');
+        this.treemap.setOnDrillDown((data) => this.drillDown(data));
+      }
+
       this.treemap.render(this.currentView);
     },
 
@@ -940,26 +995,6 @@ document.addEventListener('alpine:init', () => {
       this.timeline.render(window.MARKET_HISTORY_DATA);
     },
 
-    getDataForMetric() {
-      let data;
-
-      // Get base data based on metric
-      if (this.metric === 'volume') {
-        data = window.MARKET_VOLUME_DATA || window.MARKET_CATEGORIES_DATA;
-      } else {
-        data = window.MARKET_CATEGORIES_DATA;
-      }
-
-      // Filter by platform if not 'all'
-      if (this.platform === 'kalshi' && window.PLATFORM_DATA?.kalshi) {
-        data = window.PLATFORM_DATA.kalshi;
-      } else if (this.platform === 'polymarket' && window.PLATFORM_DATA?.polymarket) {
-        data = window.PLATFORM_DATA.polymarket;
-      }
-
-      return data;
-    },
-
     calculateTotal(data) {
       if (!data) return 0;
       if (data.children) {
@@ -969,7 +1004,7 @@ document.addEventListener('alpine:init', () => {
     },
 
     drillDown(node) {
-      if (!node.children) return;
+      if (!node.children || node.children.length === 0) return;
 
       console.log('[Explore] Drilling down to:', node.name);
 
@@ -991,7 +1026,7 @@ document.addEventListener('alpine:init', () => {
       this.breadcrumbs.pop();
 
       // Find the data for the current level
-      let data = this.getDataForMetric();
+      let data = this.rootData;
       for (let i = 1; i < this.breadcrumbs.length; i++) {
         const crumb = this.breadcrumbs[i];
         if (data.children) {
@@ -1014,7 +1049,7 @@ document.addEventListener('alpine:init', () => {
       this.breadcrumbs = this.breadcrumbs.slice(0, index + 1);
 
       // Find the data for this level
-      let data = this.getDataForMetric();
+      let data = this.rootData;
       for (let i = 1; i <= index; i++) {
         const crumb = this.breadcrumbs[i];
         if (data.children) {
@@ -1030,28 +1065,14 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
-    setMetric(metric) {
+    async setMetric(metric) {
       this.metric = metric;
-      this.resetView();
-    },
-
-    setPlatform(platform) {
-      this.platform = platform;
-      this.resetView();
+      await this.loadData();
     },
 
     setTimeframe(timeframe) {
       this.timeframe = timeframe;
       // Update timeline highlight
-    },
-
-    resetView() {
-      this.currentView = this.getDataForMetric();
-      this.breadcrumbs = [{ name: 'All Markets', value: this.calculateTotal(this.currentView) }];
-
-      if (this.treemap) {
-        this.treemap.render(this.currentView);
-      }
     },
 
     formatValue(value) {

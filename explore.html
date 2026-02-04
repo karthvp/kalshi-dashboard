@@ -165,29 +165,10 @@
           </div>
         </div>
 
-        <!-- Platform Filters & Controls -->
+        <!-- Controls -->
         <div class="explore-controls">
           <div class="explore-filters">
-            <button class="explore-filter-btn"
-                    :class="{ 'active': platform === 'all' }"
-                    @click="setPlatform('all')">
-              All
-            </button>
-            <button class="explore-filter-btn"
-                    :class="{ 'active': platform === 'kalshi' }"
-                    @click="setPlatform('kalshi')">
-              Kalshi
-            </button>
-            <button class="explore-filter-btn"
-                    :class="{ 'active': platform === 'polymarket' }"
-                    @click="setPlatform('polymarket')">
-              Polymarket
-            </button>
-            <button class="explore-filter-btn"
-                    :class="{ 'active': platform === 'compare' }"
-                    @click="setPlatform('compare')">
-              Compare
-            </button>
+            <span class="explore-filter-label">Kalshi Markets</span>
           </div>
 
           <div class="explore-actions">
@@ -241,7 +222,32 @@
     <section class="explore-treemap-section">
       <div class="container">
         <div class="treemap-wrapper">
-          <div id="treemap-container" class="treemap-container"></div>
+          <!-- Loading State -->
+          <div x-show="loading" class="treemap-loading">
+            <div class="loading-spinner"></div>
+            <span>Loading market data...</span>
+          </div>
+          <!-- Error State -->
+          <div x-show="error && !loading" class="treemap-error">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <span x-text="error"></span>
+            <button class="btn btn-sm btn-ghost" @click="loadData()">Retry</button>
+          </div>
+          <!-- Demo Data Notice -->
+          <div x-show="isDemo && !loading && !error" class="treemap-demo-notice">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="16" x2="12" y2="12"/>
+              <line x1="12" y1="8" x2="12.01" y2="8"/>
+            </svg>
+            <span>Showing demo data - Live API unavailable</span>
+          </div>
+          <!-- Treemap -->
+          <div id="treemap-container" class="treemap-container" x-show="!loading && !error"></div>
         </div>
       </div>
     </section>

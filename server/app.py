@@ -1173,6 +1173,62 @@ def serve_static(path):
 # Health Check
 # ============================================
 
+@app.route('/api/explore/categories')
+@rate_limit("30 per minute")
+def api_explore_categories():
+    """Aggregate market data by category for treemap visualization."""
+    metric = request.args.get('metric', 'openInterest')  # or 'volume'
+
+    try:
+        markets = get_cached_markets()
+
+        # Aggregate by category
+        categories = {}
+        for market in markets:
+            cat = market.get('category', 'Other')
+            if cat not in categories:
+                categories[cat] = {'name': cat, 'value': 0, 'children': []}
+
+            if metric == 'openInterest':
+                value = market.get('openInterest', 0) or 0
+            else:
+                value = market.get('volume', 0) or 0
+
+            categories[cat]['value'] += value
+            categories[cat]['children'].append({
+                'name': market.get('title', market.get('ticker', 'Unknown')),
+                'value': value,
+                'ticker': market.get('ticker')
+            })
+
+        # Sort children within each category by value (descending)
+        for cat in categories.values():
+            cat['children'].sort(key=lambda x: x['value'], reverse=True)
+
+        # Build hierarchical structure
+        children = list(categories.values())
+        # Sort categories by value (descending)
+        children.sort(key=lambda x: x['value'], reverse=True)
+
+        result = {
+            'name': 'All Markets',
+            'children': children
+        }
+
+        # Check if we're using demo data
+        is_demo = any(m.get('isDemo', False) for m in markets)
+
+        return jsonify({
+            'success': True,
+            'data': result,
+            'metric': metric,
+            'isDemo': is_demo
+        })
+    except Exception as e:
+        logger.exception("Error fetching explore categories")
+        return jsonify({'success': False, 'error': 'Failed to fetch category data'}), 500
+
+
 @app.route('/api/health')
 def health_check():
     client = get_api()
@@ -1190,6 +1246,7 @@ if __name__ == '__main__':
     logger.info("  GET /api/markets - List active markets")
     logger.info("  GET /api/market/<ticker> - Market details + history")
     logger.info("  GET /api/signals/<ticker>/<strategy> - Strategy signals")
+    logger.info("  GET /api/explore/categories - Aggregated market data by category")
     logger.info("  GET /api/health - Health check")
     logger.info("  GET /api/alerts - Recent alerts")
     logger.info("  GET /api/alerts/test - Send test Telegram alert")
