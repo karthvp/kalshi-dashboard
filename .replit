@@ -1,4 +1,4 @@
-run = "npx serve -s . -l 3000"
+run = "npx serve . -l 3000"
 entrypoint = "index.html"
 language = "html"
 
