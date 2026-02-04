@@ -1,16 +1,16 @@
-run = "npx serve . -l 3000"
-entrypoint = "index.html"
-language = "html"
+run = "python server/app.py"
+entrypoint = "server/app.py"
+language = "python3"
 
 [nix]
 channel = "stable-24_05"
 
 [deployment]
-publicDir = "."
-deploymentTarget = "static"
+run = ["python", "server/app.py"]
+deploymentTarget = "autoscale"
 
 [[ports]]
-localPort = 3000
+localPort = 5000
 externalPort = 80
 
 [agent]
