@@ -1,7 +1,10 @@
 {
   "permissions": {
     "allow": [
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "Bash(convert:*)",
+      "Bash(echo $REPL_SLUG $REPL_OWNER)",
+      "Bash(printenv:*)"
     ]
   }
 }
