@@ -25,6 +25,21 @@ except ImportError:
     KALSHI_API_BASE_URL = "https://trading-api.kalshi.com/trade-api/v2"
     KALSHI_PRIVATE_KEY_PATH = os.path.expanduser("~/.kalshi-private.key")
 
+# Check for private key directly in environment variable (for Replit/cloud deployment)
+KALSHI_PRIVATE_KEY_ENV = os.environ.get('KALSHI_PRIVATE_KEY', '')
+
+
+def load_private_key_from_string(key_string: str):
+    """Load RSA private key from PEM string."""
+    # Handle escaped newlines from environment variables
+    key_string = key_string.replace('\\n', '\n')
+    private_key = serialization.load_pem_private_key(
+        key_string.encode('utf-8'),
+        password=None,
+        backend=default_backend()
+    )
+    return private_key
+
 
 def load_private_key(key_path: str):
     """Load RSA private key from PEM file."""
@@ -84,13 +99,24 @@ class KalshiClient:
         self._rate_limit_remaining = 100
         self._rate_limit_reset = 0
 
-        # Load private key
-        try:
-            self.private_key = load_private_key(self.private_key_path)
-            print(f"[KalshiAPI] Private key loaded from {self.private_key_path}")
-        except Exception as e:
-            print(f"[KalshiAPI] Warning: Could not load private key: {e}")
-            self.private_key = None
+        # Load private key - try environment variable first (for Replit/cloud), then file
+        self.private_key = None
+
+        if KALSHI_PRIVATE_KEY_ENV:
+            # Load from environment variable (Replit Secrets / cloud deployment)
+            try:
+                self.private_key = load_private_key_from_string(KALSHI_PRIVATE_KEY_ENV)
+                print("[KalshiAPI] Private key loaded from environment variable")
+            except Exception as e:
+                print(f"[KalshiAPI] Warning: Could not load private key from env: {e}")
+
+        if not self.private_key:
+            # Fall back to file (local development)
+            try:
+                self.private_key = load_private_key(self.private_key_path)
+                print(f"[KalshiAPI] Private key loaded from {self.private_key_path}")
+            except Exception as e:
+                print(f"[KalshiAPI] Warning: Could not load private key from file: {e}")
 
     def _get_auth_headers(self, method: str, path: str) -> Dict[str, str]:
         """Generate authentication headers for a request."""
