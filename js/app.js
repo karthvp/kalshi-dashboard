@@ -890,6 +890,264 @@ document.addEventListener('alpine:init', () => {
     }
   }));
 
+  // Explore Markets Page Component
+  Alpine.data('explore', () => ({
+    metric: 'openInterest',      // 'openInterest' or 'volume'
+    platform: 'all',             // 'all', 'kalshi', 'polymarket', 'compare'
+    timeframe: '2w',
+    breadcrumbs: [],
+    currentView: null,
+    treemap: null,
+    timeline: null,
+    loaded: false,
+
+    init() {
+      console.log('[Explore] Initializing...');
+
+      // Set initial data
+      this.currentView = this.getDataForMetric();
+      this.breadcrumbs = [{ name: 'All Markets', value: this.calculateTotal(this.currentView) }];
+
+      // Initialize treemap after DOM is ready
+      this.$nextTick(() => {
+        this.initTreemap();
+        this.initTimeline();
+        this.loaded = true;
+      });
+    },
+
+    initTreemap() {
+      const container = document.getElementById('treemap-container');
+      if (!container) {
+        console.warn('[Explore] Treemap container not found');
+        return;
+      }
+
+      // Create treemap instance
+      this.treemap = new TreemapChart('treemap-container');
+      this.treemap.setOnDrillDown((data) => this.drillDown(data));
+      this.treemap.render(this.currentView);
+    },
+
+    initTimeline() {
+      const container = document.getElementById('timeline-chart');
+      if (!container || !window.MARKET_HISTORY_DATA) {
+        console.warn('[Explore] Timeline container or data not found');
+        return;
+      }
+
+      this.timeline = new TimelineChart('timeline-chart');
+      this.timeline.render(window.MARKET_HISTORY_DATA);
+    },
+
+    getDataForMetric() {
+      let data;
+
+      // Get base data based on metric
+      if (this.metric === 'volume') {
+        data = window.MARKET_VOLUME_DATA || window.MARKET_CATEGORIES_DATA;
+      } else {
+        data = window.MARKET_CATEGORIES_DATA;
+      }
+
+      // Filter by platform if not 'all'
+      if (this.platform === 'kalshi' && window.PLATFORM_DATA?.kalshi) {
+        data = window.PLATFORM_DATA.kalshi;
+      } else if (this.platform === 'polymarket' && window.PLATFORM_DATA?.polymarket) {
+        data = window.PLATFORM_DATA.polymarket;
+      }
+
+      return data;
+    },
+
+    calculateTotal(data) {
+      if (!data) return 0;
+      if (data.children) {
+        return data.children.reduce((sum, child) => sum + this.calculateTotal(child), 0);
+      }
+      return data.value || 0;
+    },
+
+    drillDown(node) {
+      if (!node.children) return;
+
+      console.log('[Explore] Drilling down to:', node.name);
+
+      this.currentView = node;
+      this.breadcrumbs.push({
+        name: node.name,
+        value: this.calculateTotal(node)
+      });
+
+      if (this.treemap) {
+        this.treemap.render(node);
+      }
+    },
+
+    drillUp() {
+      if (this.breadcrumbs.length <= 1) return;
+
+      // Go back one level
+      this.breadcrumbs.pop();
+
+      // Find the data for the current level
+      let data = this.getDataForMetric();
+      for (let i = 1; i < this.breadcrumbs.length; i++) {
+        const crumb = this.breadcrumbs[i];
+        if (data.children) {
+          const found = data.children.find(c => c.name === crumb.name);
+          if (found) data = found;
+        }
+      }
+
+      this.currentView = data;
+
+      if (this.treemap) {
+        this.treemap.render(data);
+      }
+    },
+
+    goToLevel(index) {
+      if (index === this.breadcrumbs.length - 1) return;
+
+      // Remove all breadcrumbs after this index
+      this.breadcrumbs = this.breadcrumbs.slice(0, index + 1);
+
+      // Find the data for this level
+      let data = this.getDataForMetric();
+      for (let i = 1; i <= index; i++) {
+        const crumb = this.breadcrumbs[i];
+        if (data.children) {
+          const found = data.children.find(c => c.name === crumb.name);
+          if (found) data = found;
+        }
+      }
+
+      this.currentView = data;
+
+      if (this.treemap) {
+        this.treemap.render(data);
+      }
+    },
+
+    setMetric(metric) {
+      this.metric = metric;
+      this.resetView();
+    },
+
+    setPlatform(platform) {
+      this.platform = platform;
+      this.resetView();
+    },
+
+    setTimeframe(timeframe) {
+      this.timeframe = timeframe;
+      // Update timeline highlight
+    },
+
+    resetView() {
+      this.currentView = this.getDataForMetric();
+      this.breadcrumbs = [{ name: 'All Markets', value: this.calculateTotal(this.currentView) }];
+
+      if (this.treemap) {
+        this.treemap.render(this.currentView);
+      }
+    },
+
+    formatValue(value) {
+      if (!value) return '';
+      if (value >= 1000000000) {
+        return '$' + (value / 1000000000).toFixed(1) + 'B';
+      }
+      if (value >= 1000000) {
+        return '$' + (value / 1000000).toFixed(1) + 'M';
+      }
+      if (value >= 1000) {
+        return '$' + (value / 1000).toFixed(1) + 'K';
+      }
+      return '$' + value.toFixed(0);
+    },
+
+    get dateRangeDisplay() {
+      const now = new Date();
+      const options = { month: 'short', day: 'numeric', year: 'numeric' };
+
+      switch (this.timeframe) {
+        case 'latest': return now.toLocaleDateString('en-US', options);
+        case '1w': {
+          const start = new Date(now);
+          start.setDate(start.getDate() - 7);
+          return start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' - ' + now.toLocaleDateString('en-US', options);
+        }
+        case '2w': {
+          const start = new Date(now);
+          start.setDate(start.getDate() - 14);
+          return start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' - ' + now.toLocaleDateString('en-US', options);
+        }
+        case '1m': {
+          const start = new Date(now);
+          start.setMonth(start.getMonth() - 1);
+          return start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' - ' + now.toLocaleDateString('en-US', options);
+        }
+        case '6m': {
+          const start = new Date(now);
+          start.setMonth(start.getMonth() - 6);
+          return start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' - ' + now.toLocaleDateString('en-US', options);
+        }
+        case '1y': {
+          const start = new Date(now);
+          start.setFullYear(start.getFullYear() - 1);
+          return start.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ' - ' + now.toLocaleDateString('en-US', options);
+        }
+        case 'ytd': {
+          const start = new Date(now.getFullYear(), 0, 1);
+          return start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' - ' + now.toLocaleDateString('en-US', options);
+        }
+        case 'all': return 'All Time';
+        default: return now.toLocaleDateString('en-US', options);
+      }
+    },
+
+    get selectedDateRange() {
+      const now = new Date();
+      const end = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      const start = new Date(now);
+      start.setDate(start.getDate() - 14);
+      return start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' - ' + end;
+    },
+
+    get timelineHighlightStyle() {
+      // Calculate highlight position based on timeframe
+      const totalWeeks = 52;
+      let weeks;
+
+      switch (this.timeframe) {
+        case 'latest': weeks = 0; break;
+        case '1w': weeks = 1; break;
+        case '2w': weeks = 2; break;
+        case '1m': weeks = 4; break;
+        case '6m': weeks = 26; break;
+        case '1y': weeks = 52; break;
+        case 'ytd': {
+          const now = new Date();
+          const startOfYear = new Date(now.getFullYear(), 0, 1);
+          weeks = Math.ceil((now - startOfYear) / (7 * 24 * 60 * 60 * 1000));
+          break;
+        }
+        case 'all': weeks = totalWeeks; break;
+        default: weeks = 2;
+      }
+
+      const width = (weeks / totalWeeks) * 100;
+      const right = 0;
+
+      return {
+        width: width + '%',
+        right: right + '%'
+      };
+    }
+  }));
+
   // Tabs Component
   Alpine.data('tabs', (defaultTab = '') => ({
     activeTab: defaultTab,

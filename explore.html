@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Explore Markets - Kalshi Dashboard</title>
+  <meta name="description" content="Explore prediction market open interest and volume distribution across categories with interactive treemap visualization.">
+
+  <!-- Theme Color for Mobile Browsers -->
+  <meta name="theme-color" content="#10b981">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <!-- Open Graph / Facebook / iMessage -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Kalshi Dashboard">
+  <meta property="og:title" content="Explore Prediction Markets - Kalshi Dashboard">
+  <meta property="og:description" content="Interactive treemap visualization of prediction market open interest and volume distribution.">
+  <meta property="og:image" content="https://kalshi-dashboard.replit.app/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Kalshi Dashboard - Explore Markets">
+  <meta property="og:url" content="https://kalshi-dashboard.replit.app/explore.html">
+
+  <!-- Twitter Card / RCS -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Explore Prediction Markets - Kalshi Dashboard">
+  <meta name="twitter:description" content="Interactive treemap visualization of prediction market distribution.">
+  <meta name="twitter:image" content="https://kalshi-dashboard.replit.app/assets/og-image.png">
+  <meta name="twitter:image:alt" content="Kalshi Dashboard - Explore Markets">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/components.css">
+
+  <!-- Alpine.js -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+  <!-- D3.js for Treemap -->
+  <script src="https://cdn.jsdelivr.net/npm/d3-array@3"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3-hierarchy@3"></script>
+
+  <!-- Auth Check -->
+  <script src="js/auth.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <div class="nav-brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 3v18h18"/>
+            <path d="M18 17V9"/>
+            <path d="M13 17V5"/>
+            <path d="M8 17v-3"/>
+          </svg>
+        </div>
+        <span>Kalshi Dashboard</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="index.html" class="nav-link">Overview</a>
+        <a href="explore.html" class="nav-link active">Explore</a>
+        <a href="strategies.html" class="nav-link">Strategies</a>
+        <a href="markets.html" class="nav-link">Markets</a>
+        <a href="backtests.html" class="nav-link">Backtests</a>
+        <a href="comparison.html" class="nav-link">Comparison</a>
+        <a href="live.html" class="nav-link">Live</a>
+      </div>
+
+      <div class="nav-actions">
+        <button class="btn btn-ghost btn-sm" onclick="logout()" title="Logout">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
+        <button class="theme-toggle" @click="$store.app.toggleTheme()" aria-label="Toggle theme">
+          <div class="theme-toggle-thumb">
+            <svg x-show="$store.app.theme === 'light'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="5"/>
+              <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+            </svg>
+            <svg x-show="$store.app.theme === 'dark'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </div>
+        </button>
+
+        <button class="nav-menu-btn" @click="$store.app.toggleMobileMenu()">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12h18M3 6h18M3 18h18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Mobile Navigation -->
+  <div class="mobile-nav" :class="{ 'open': $store.app.mobileMenuOpen }" @click.self="$store.app.closeMobileMenu()">
+    <div class="mobile-nav-panel">
+      <button class="btn btn-ghost btn-icon" @click="$store.app.closeMobileMenu()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+      <div class="mobile-nav-links">
+        <a href="index.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Overview</a>
+        <a href="explore.html" class="mobile-nav-link active" @click="$store.app.closeMobileMenu()">Explore</a>
+        <a href="strategies.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Strategies</a>
+        <a href="markets.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Markets</a>
+        <a href="backtests.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Backtests</a>
+        <a href="comparison.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Comparison</a>
+        <a href="live.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Live</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main x-data="explore" x-init="init()">
+    <!-- Header -->
+    <section class="explore-header">
+      <div class="container">
+        <div class="explore-header-content">
+          <div class="explore-header-left">
+            <div class="explore-logo">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7"/>
+                <rect x="14" y="3" width="7" height="7"/>
+                <rect x="14" y="14" width="7" height="7"/>
+                <rect x="3" y="14" width="7" height="7"/>
+              </svg>
+            </div>
+            <div>
+              <h1 class="explore-title">
+                Prediction Markets
+                <span class="explore-metric-label" x-text="metric === 'openInterest' ? 'Open Interest' : 'Volume'"></span>
+                Distribution
+                <span class="explore-beta">Beta</span>
+              </h1>
+            </div>
+          </div>
+
+          <div class="explore-header-right">
+            <!-- Metric Toggle -->
+            <div class="explore-toggle">
+              <button class="explore-toggle-btn"
+                      :class="{ 'active': metric === 'volume' }"
+                      @click="setMetric('volume')">
+                Volume
+              </button>
+              <button class="explore-toggle-btn"
+                      :class="{ 'active': metric === 'openInterest' }"
+                      @click="setMetric('openInterest')">
+                Open Interest
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Platform Filters & Controls -->
+        <div class="explore-controls">
+          <div class="explore-filters">
+            <button class="explore-filter-btn"
+                    :class="{ 'active': platform === 'all' }"
+                    @click="setPlatform('all')">
+              All
+            </button>
+            <button class="explore-filter-btn"
+                    :class="{ 'active': platform === 'kalshi' }"
+                    @click="setPlatform('kalshi')">
+              Kalshi
+            </button>
+            <button class="explore-filter-btn"
+                    :class="{ 'active': platform === 'polymarket' }"
+                    @click="setPlatform('polymarket')">
+              Polymarket
+            </button>
+            <button class="explore-filter-btn"
+                    :class="{ 'active': platform === 'compare' }"
+                    @click="setPlatform('compare')">
+              Compare
+            </button>
+          </div>
+
+          <div class="explore-actions">
+            <button class="explore-action-btn" title="Search">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/>
+                <path d="M21 21l-4.35-4.35"/>
+              </svg>
+            </button>
+            <button class="explore-action-btn" title="Share">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+                <polyline points="16 6 12 2 8 6"/>
+                <line x1="12" y1="2" x2="12" y2="15"/>
+              </svg>
+            </button>
+            <button class="explore-action-btn" title="Raw Data">
+              Raw data
+            </button>
+            <label class="explore-checkbox">
+              <input type="checkbox" disabled>
+              <span></span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Breadcrumb Navigation -->
+    <section class="explore-breadcrumb">
+      <div class="container">
+        <div class="breadcrumb-nav">
+          <template x-for="(crumb, index) in breadcrumbs" :key="index">
+            <span class="breadcrumb-wrapper">
+              <button class="breadcrumb-item"
+                      :class="{ 'active': index === breadcrumbs.length - 1 }"
+                      @click="goToLevel(index)"
+                      x-text="crumb.name + (crumb.value ? ' ' + formatValue(crumb.value) : '')">
+              </button>
+              <span class="breadcrumb-separator" x-show="index < breadcrumbs.length - 1">&gt;</span>
+            </span>
+          </template>
+          <span class="breadcrumb-extra" x-show="currentView && currentView.children">
+            +<span x-text="currentView.children ? currentView.children.length : 0"></span> others
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Treemap Container -->
+    <section class="explore-treemap-section">
+      <div class="container">
+        <div class="treemap-wrapper">
+          <div id="treemap-container" class="treemap-container"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Timeframe Controls -->
+    <section class="explore-timeframe">
+      <div class="container">
+        <div class="timeframe-controls">
+          <span class="timeframe-label">Timeframe</span>
+          <div class="timeframe-buttons">
+            <button class="timeframe-btn"
+                    :class="{ 'active': timeframe === 'latest' }"
+                    @click="setTimeframe('latest')">Latest</button>
+            <button class="timeframe-btn"
+                    :class="{ 'active': timeframe === '1w' }"
+                    @click="setTimeframe('1w')">1w</button>
+            <button class="timeframe-btn"
+                    :class="{ 'active': timeframe === '2w' }"
+                    @click="setTimeframe('2w')">2w</button>
+            <button class="timeframe-btn"
+                    :class="{ 'active': timeframe === '1m' }"
+                    @click="setTimeframe('1m')">1m</button>
+            <button class="timeframe-btn"
+                    :class="{ 'active': timeframe === '6m' }"
+                    @click="setTimeframe('6m')">6m</button>
+            <button class="timeframe-btn"
+                    :class="{ 'active': timeframe === '1y' }"
+                    @click="setTimeframe('1y')">1y</button>
+            <button class="timeframe-btn"
+                    :class="{ 'active': timeframe === 'ytd' }"
+                    @click="setTimeframe('ytd')">YTD</button>
+            <button class="timeframe-btn"
+                    :class="{ 'active': timeframe === 'all' }"
+                    @click="setTimeframe('all')">All</button>
+          </div>
+
+          <div class="timeframe-date">
+            <span x-text="dateRangeDisplay"></span>
+            <button class="timeframe-date-btn" title="Select date">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Timeline Chart -->
+    <section class="explore-timeline">
+      <div class="container">
+        <div class="timeline-chart-container">
+          <div id="timeline-chart" class="timeline-chart"></div>
+          <div class="timeline-highlight" :style="timelineHighlightStyle"></div>
+        </div>
+        <div class="timeline-date-range">
+          <span x-text="selectedDateRange"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer container">
+      <div class="footer-content">
+        <div class="footer-text">
+          Kalshi Trading Dashboard &copy; 2025
+        </div>
+        <div class="last-updated">
+          <span class="last-updated-dot"></span>
+          <span>Last updated: <span x-text="$store.app.lastUpdated ? new Date($store.app.lastUpdated).toLocaleString() : 'Loading...'"></span></span>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Scripts -->
+  <script src="js/explore-data.js"></script>
+  <script src="js/treemap.js"></script>
+  <script src="js/data-loader.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/animations.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
