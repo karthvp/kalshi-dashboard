@@ -148,7 +148,7 @@
               <select
                 x-model="selectedMarket"
                 @change="onMarketChange()"
-                class="w-full px-4 py-3 bg-secondary rounded-lg border border-color focus:border-primary-500 focus:outline-none font-mono text-sm"
+                class="w-full px-4 py-3 bg-secondary text-primary rounded-lg border border-color focus:border-primary-500 focus:outline-none font-mono text-sm"
                 :disabled="loading || markets.length === 0"
               >
                 <option value="">-- Select a market --</option>
@@ -164,7 +164,7 @@
               <select
                 x-model="selectedStrategy"
                 @change="onStrategyChange()"
-                class="w-full px-4 py-3 bg-secondary rounded-lg border border-color focus:border-primary-500 focus:outline-none font-mono text-sm"
+                class="w-full px-4 py-3 bg-secondary text-primary rounded-lg border border-color focus:border-primary-500 focus:outline-none font-mono text-sm"
                 :disabled="!selectedMarket"
               >
                 <option value="">-- Select a strategy --</option>

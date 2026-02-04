@@ -5,8 +5,11 @@ Connects to Kalshi API and serves market data + strategy signals
 import sys
 import os
 
+# Get absolute path to project root (parent of server directory)
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 # Add parent directory to path for imports
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, PROJECT_ROOT)
 
 from flask import Flask, jsonify, send_from_directory, request
 from flask_cors import CORS
@@ -15,7 +18,7 @@ import time
 
 from backtester.kalshi_api import KalshiClient, transform_to_ohlcv, transform_market_data
 
-app = Flask(__name__, static_folder='..')
+app = Flask(__name__, static_folder=PROJECT_ROOT)
 CORS(app)
 
 # Initialize Kalshi API client
@@ -377,11 +380,23 @@ def generate_strategy_signals(strategy_id: str, ohlcv: list) -> dict:
 
 @app.route('/')
 def serve_index():
-    return send_from_directory('..', 'index.html')
+    return send_from_directory(PROJECT_ROOT, 'index.html')
 
 @app.route('/<path:path>')
 def serve_static(path):
-    return send_from_directory('..', path)
+    # First try the exact path
+    full_path = os.path.join(PROJECT_ROOT, path)
+    if os.path.isfile(full_path):
+        return send_from_directory(PROJECT_ROOT, path)
+
+    # Try adding .html extension for clean URLs
+    if not path.endswith('.html') and not '.' in path.split('/')[-1]:
+        html_path = path + '.html'
+        if os.path.isfile(os.path.join(PROJECT_ROOT, html_path)):
+            return send_from_directory(PROJECT_ROOT, html_path)
+
+    # Fallback to original behavior (will 404 if not found)
+    return send_from_directory(PROJECT_ROOT, path)
 
 
 # ============================================
@@ -399,10 +414,12 @@ def health_check():
 
 
 if __name__ == '__main__':
-    print("[Server] Starting Flask server...")
+    import os
+    port = int(os.environ.get('PORT', 3000))
+    print(f"[Server] Starting Flask server on port {port}...")
     print("[Server] API endpoints:")
     print("  GET /api/markets - List active markets")
     print("  GET /api/market/<ticker> - Market details + history")
     print("  GET /api/signals/<ticker>/<strategy> - Strategy signals")
     print("  GET /api/health - Health check")
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    app.run(host='0.0.0.0', port=port, debug=True)

@@ -4,7 +4,21 @@
       "Bash(ls:*)",
       "Bash(convert:*)",
       "Bash(echo $REPL_SLUG $REPL_OWNER)",
-      "Bash(printenv:*)"
+      "Bash(printenv:*)",
+      "Bash(grep:*)",
+      "Bash(git stash:*)",
+      "Bash(git pull:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push)",
+      "Bash(git restore:*)",
+      "Bash(git reset:*)",
+      "Bash(pip install:*)",
+      "Bash(python3 -m pip install:*)",
+      "Bash(pgrep:*)",
+      "Bash(curl:*)",
+      "Bash(python3:*)",
+      "Bash(pkill:*)"
     ]
   }
 }

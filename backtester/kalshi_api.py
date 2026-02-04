@@ -22,7 +22,7 @@ try:
     from config import KALSHI_API_KEY, KALSHI_API_BASE_URL, KALSHI_PRIVATE_KEY_PATH
 except ImportError:
     KALSHI_API_KEY = os.environ.get('KALSHI_API_KEY', '')
-    KALSHI_API_BASE_URL = "https://trading-api.kalshi.com/trade-api/v2"
+    KALSHI_API_BASE_URL = "https://api.elections.kalshi.com/trade-api/v2"
     KALSHI_PRIVATE_KEY_PATH = os.path.expanduser("~/.kalshi-private.key")
 
 # Check for private key directly in environment variable (for Replit/cloud deployment)
@@ -33,6 +33,21 @@ def load_private_key_from_string(key_string: str):
     """Load RSA private key from PEM string."""
     # Handle escaped newlines from environment variables
     key_string = key_string.replace('\\n', '\n')
+
+    # Handle space-separated format (common in environment variables)
+    # Convert: "-----BEGIN RSA PRIVATE KEY----- MIIE... -----END RSA PRIVATE KEY-----"
+    # To proper PEM format with newlines
+    if '-----BEGIN' in key_string and '\n' not in key_string:
+        # Extract header and footer
+        import re
+        match = re.match(r'(-----BEGIN [^-]+-----)(.+)(-----END [^-]+-----)', key_string)
+        if match:
+            header, body, footer = match.groups()
+            # Clean up body - remove spaces and wrap at 64 chars
+            body = body.strip().replace(' ', '')
+            wrapped_body = '\n'.join(body[i:i+64] for i in range(0, len(body), 64))
+            key_string = f"{header}\n{wrapped_body}\n{footer}"
+
     private_key = serialization.load_pem_private_key(
         key_string.encode('utf-8'),
         password=None,

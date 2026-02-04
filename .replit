@@ -10,7 +10,7 @@ run = ["python", "server/app.py"]
 deploymentTarget = "autoscale"
 
 [[ports]]
-localPort = 5000
+localPort = 3000
 externalPort = 80
 
 [agent]

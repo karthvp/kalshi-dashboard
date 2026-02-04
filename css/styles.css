@@ -203,6 +203,17 @@ a {
   transition: color var(--transition-fast);
 }
 
+/* Form Elements */
+select, input, textarea {
+  color: var(--text-primary);
+  background-color: var(--bg-secondary);
+}
+
+select option {
+  color: var(--text-primary);
+  background-color: var(--bg-secondary);
+}
+
 a:hover {
   color: var(--primary-300);
 }
