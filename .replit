@@ -1,11 +1,12 @@
 run = "python3 -m http.server 8080"
-language = "html"
+entrypoint = "index.html"
 
 [nix]
-channel = "stable-22_11"
+channel = "stable-24_05"
 
 [deployment]
-run = ["sh", "-c", "python3 -m http.server 8080"]
+publicDir = "."
+deploymentTarget = "static"
 
 [[ports]]
 localPort = 8080
