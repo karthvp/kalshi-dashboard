@@ -285,6 +285,22 @@
               <div class="kpi-value font-mono" x-text="formatPrice(marketData.yesPrice)"></div>
             </div>
 
+            <!-- Bid / Ask -->
+            <div class="kpi-card" x-show="marketData.yesAsk">
+              <div class="kpi-label">Bid / Ask</div>
+              <div class="kpi-value font-mono text-lg">
+                <span x-text="formatPrice(marketData.yesPrice)"></span>
+                <span class="text-muted text-sm"> / </span>
+                <span x-text="formatPrice(marketData.yesAsk)"></span>
+              </div>
+            </div>
+
+            <!-- Last Trade -->
+            <div class="kpi-card" x-show="marketData.lastPrice">
+              <div class="kpi-label">Last Trade</div>
+              <div class="kpi-value font-mono" x-text="formatPrice(marketData.lastPrice)"></div>
+            </div>
+
             <!-- Signal -->
             <div class="kpi-card" :class="getSignalClass(currentSignal)">
               <div class="kpi-label">Signal</div>
@@ -323,7 +339,20 @@
           <div class="card animate-fade-in-up">
             <div class="card-header flex justify-between items-center">
               <div>
-                <h2 class="text-xl font-semibold" x-text="marketData.title || 'Price Chart'"></h2>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-xl font-semibold" x-text="marketData.title || 'Price Chart'"></h2>
+                  <a x-show="marketData.webUrl"
+                     :href="marketData.webUrl"
+                     target="_blank" rel="noopener"
+                     class="market-link"
+                     title="View on Kalshi">
+                    <svg class="market-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                      <polyline points="15 3 21 3 21 9"/>
+                      <line x1="10" y1="14" x2="21" y2="3"/>
+                    </svg>
+                  </a>
+                </div>
                 <p class="text-sm text-muted" x-text="selectedStrategyData?.name ? 'Strategy: ' + selectedStrategyData.name : 'No strategy selected'"></p>
               </div>
               <div class="flex gap-4 text-sm">

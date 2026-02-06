@@ -190,6 +190,7 @@
                   </svg>
                 </span>
               </th>
+              <th class="text-center">Spread</th>
               <th class="sortable text-right" @click="toggleSort('volume')">
                 Volume
                 <span class="sort-icon">
@@ -207,7 +208,21 @@
               <tr class="table-row-highlight">
                 <td>
                   <div class="font-medium" x-text="market.title"></div>
-                  <div class="text-xs text-muted font-mono" x-text="market.id"></div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs text-muted font-mono" x-text="market.id"></span>
+                    <a x-show="market.webUrl"
+                       :href="market.webUrl"
+                       target="_blank" rel="noopener"
+                       class="market-link"
+                       title="View on Kalshi"
+                       @click.stop>
+                      <svg class="market-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                        <polyline points="15 3 21 3 21 9"/>
+                        <line x1="10" y1="14" x2="21" y2="3"/>
+                      </svg>
+                    </a>
+                  </div>
                 </td>
                 <td>
                   <span class="badge badge-info" x-text="market.category"></span>
@@ -219,6 +234,9 @@
                     </div>
                     <span class="font-mono text-sm" x-text="(market.yesPrice * 100).toFixed(0) + '¢'"></span>
                   </div>
+                </td>
+                <td class="text-center">
+                  <span class="font-mono text-xs text-muted" x-text="market.spread != null ? market.spread + '¢' : '-'"></span>
                 </td>
                 <td class="text-right font-mono" x-text="market.volume.toLocaleString()"></td>
                 <td class="text-center">
@@ -274,6 +292,22 @@
               <!-- Title -->
               <h3 class="font-semibold mb-2" x-text="market.title"></h3>
 
+              <!-- Ticker + Link -->
+              <div class="flex items-center gap-2 mb-3">
+                <span class="text-xs text-muted font-mono" x-text="market.id || market.ticker"></span>
+                <a x-show="market.webUrl"
+                   :href="market.webUrl"
+                   target="_blank" rel="noopener"
+                   class="market-link"
+                   title="View on Kalshi">
+                  <svg class="market-link-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                    <polyline points="15 3 21 3 21 9"/>
+                    <line x1="10" y1="14" x2="21" y2="3"/>
+                  </svg>
+                </a>
+              </div>
+
               <!-- Price Bar -->
               <div class="mb-4">
                 <div class="flex justify-between text-sm mb-1">
@@ -282,6 +316,10 @@
                 </div>
                 <div class="progress">
                   <div class="progress-bar primary" :style="{ width: (market.yesPrice * 100) + '%' }"></div>
+                </div>
+                <div class="price-detail mt-1" x-show="market.yesAsk">
+                  <span class="price-detail-label">Bid / Ask</span>
+                  <span class="price-detail-value" x-text="((market.yesPrice || 0) * 100).toFixed(0) + '¢ / ' + ((market.yesAsk || 0) * 100).toFixed(0) + '¢'"></span>
                 </div>
               </div>
 

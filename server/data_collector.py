@@ -689,12 +689,13 @@ def get_dashboard_summary() -> dict:
             'lastUpdated': datetime.utcnow().isoformat()
         }
 
-    total_pnl = sum(s['totalPnL'] for s in perf)
-    total_trades = sum(s['totalTrades'] for s in perf)
-    total_wins = sum(s['wins'] for s in perf)
+    top3 = perf[:3]  # Already sorted by P&L desc
+    total_pnl = sum(s['totalPnL'] for s in top3)
+    total_trades = sum(s['totalTrades'] for s in top3)
+    total_wins = sum(s['wins'] for s in top3)
     win_rate = (total_wins / total_trades * 100) if total_trades > 0 else 0
 
-    best = perf[0] if perf else None  # Already sorted by P&L
+    best = perf[0] if perf else None
 
     return {
         'totalPnL': round(total_pnl, 2),
