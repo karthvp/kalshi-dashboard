@@ -141,8 +141,7 @@
     </section>
 
     <!-- Content (shown when loaded) -->
-    <template x-if="loaded && !error">
-      <div>
+    <div x-show="loaded && !error" x-cloak>
         <!-- Summary KPI Cards -->
         <section class="container mb-8">
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in-up stagger-2">
@@ -346,8 +345,7 @@
             </div>
           </div>
         </section>
-      </div>
-    </template>
+    </div>
 
     <!-- Footer -->
     <footer class="footer container">

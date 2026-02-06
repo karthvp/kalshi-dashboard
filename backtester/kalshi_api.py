@@ -2,6 +2,7 @@
 Kalshi API Client for fetching market data
 Uses RSA-PSS signature authentication (API v2)
 """
+import re
 import requests
 import time
 import base64
@@ -309,6 +310,16 @@ def transform_to_ohlcv(history: List[Dict]) -> List[Dict]:
     return ohlcv
 
 
+def get_kalshi_url(ticker: str, title: str, series_ticker: str = '') -> Optional[str]:
+    """Construct Kalshi market web URL from ticker and title."""
+    if not ticker:
+        return None
+    series = (series_ticker or ticker.split('-')[0]).lower()
+    slug = re.sub(r'[^\w\s-]', '', title.lower())
+    slug = re.sub(r'[\s_]+', '-', slug).strip('-')
+    return f"https://kalshi.com/markets/{series}/{slug}/{ticker.lower()}"
+
+
 def transform_market_data(market: Dict) -> Dict:
     """Transform Kalshi market data to dashboard format."""
     ticker = market.get('ticker', '')
@@ -331,6 +342,12 @@ def transform_market_data(market: Dict) -> Dict:
         }
         category = category_map.get(ticker_prefix, 'Other')
 
+    yes_bid = market.get('yes_bid', 0)
+    yes_ask = market.get('yes_ask', 0)
+    no_bid = market.get('no_bid', 0)
+    no_ask = market.get('no_ask', 0)
+    last_price = market.get('last_price', 0)
+
     return {
         'id': ticker,
         'ticker': ticker,  # Include both for frontend compatibility
@@ -338,11 +355,16 @@ def transform_market_data(market: Dict) -> Dict:
         'subtitle': market.get('subtitle', ''),
         'category': category,
         'eventTicker': market.get('event_ticker', ''),  # For binary vs multi-outcome detection
-        'yesPrice': market.get('yes_bid', 0) / 100,
-        'noPrice': market.get('no_bid', 0) / 100,
+        'yesPrice': yes_bid / 100,
+        'noPrice': no_bid / 100,
+        'yesAsk': yes_ask / 100 if yes_ask else None,
+        'noAsk': no_ask / 100 if no_ask else None,
+        'lastPrice': last_price / 100 if last_price else None,
+        'spread': yes_ask - yes_bid if (yes_ask and yes_bid) else None,
         'volume': market.get('volume', 0),
         'openInterest': market.get('open_interest', 0),
         'expiresAt': market.get('expiration_time', ''),
         'status': market.get('status', ''),
-        'result': market.get('result', '')
+        'result': market.get('result', ''),
+        'webUrl': get_kalshi_url(ticker, market.get('title', ''), market.get('series_ticker', ''))
     }

@@ -3,6 +3,11 @@
    Uses embedded data from data.js
    =========================================== */
 
+// Kalshi market URL helper
+window.getKalshiUrl = function(market) {
+  return market && market.webUrl ? market.webUrl : null;
+};
+
 // Initialize theme before Alpine loads
 (function() {
   const savedTheme = localStorage.getItem('kalshi-theme');

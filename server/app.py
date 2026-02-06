@@ -383,10 +383,15 @@ def get_demo_markets():
             'eventTicker': 'DEMO-SP500',
             'yesPrice': 0.72,
             'noPrice': 0.28,
+            'yesAsk': 0.74,
+            'noAsk': 0.30,
+            'lastPrice': 0.72,
+            'spread': 2,
             'volume': 45000,
             'openInterest': 12000,
             'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 12 * 3600)),
             'status': 'open',
+            'webUrl': None,
             'isDemo': True
         },
         {
@@ -397,10 +402,15 @@ def get_demo_markets():
             'eventTicker': 'DEMO-BTC60K',
             'yesPrice': 0.38,
             'noPrice': 0.62,
+            'yesAsk': 0.40,
+            'noAsk': 0.64,
+            'lastPrice': 0.38,
+            'spread': 2,
             'volume': 78000,
             'openInterest': 25000,
             'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 48 * 3600)),
             'status': 'open',
+            'webUrl': None,
             'isDemo': True
         },
         {
@@ -411,10 +421,15 @@ def get_demo_markets():
             'eventTicker': 'DEMO-FEDRATE',
             'yesPrice': 0.25,
             'noPrice': 0.75,
+            'yesAsk': 0.27,
+            'noAsk': 0.77,
+            'lastPrice': 0.25,
+            'spread': 2,
             'volume': 120000,
             'openInterest': 45000,
             'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 168 * 3600)),
             'status': 'open',
+            'webUrl': None,
             'isDemo': True
         },
         {
@@ -425,10 +440,15 @@ def get_demo_markets():
             'eventTicker': 'DEMO-TSLA',
             'yesPrice': 0.55,
             'noPrice': 0.45,
+            'yesAsk': 0.57,
+            'noAsk': 0.47,
+            'lastPrice': 0.55,
+            'spread': 2,
             'volume': 34000,
             'openInterest': 8500,
             'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 6 * 3600)),
             'status': 'open',
+            'webUrl': None,
             'isDemo': True
         },
         # Multi-outcome market: Presidential Winner (3 candidates sharing same event)
@@ -440,10 +460,15 @@ def get_demo_markets():
             'eventTicker': 'DEMO-PRES-WINNER',
             'yesPrice': 0.45,
             'noPrice': 0.55,
+            'yesAsk': 0.47,
+            'noAsk': 0.57,
+            'lastPrice': 0.45,
+            'spread': 2,
             'volume': 156000,
             'openInterest': 48000,
             'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 720 * 3600)),
             'status': 'open',
+            'webUrl': None,
             'isDemo': True
         },
         {
@@ -454,10 +479,15 @@ def get_demo_markets():
             'eventTicker': 'DEMO-PRES-WINNER',
             'yesPrice': 0.48,
             'noPrice': 0.52,
+            'yesAsk': 0.50,
+            'noAsk': 0.54,
+            'lastPrice': 0.48,
+            'spread': 2,
             'volume': 162000,
             'openInterest': 52000,
             'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 720 * 3600)),
             'status': 'open',
+            'webUrl': None,
             'isDemo': True
         },
         {
@@ -468,10 +498,15 @@ def get_demo_markets():
             'eventTicker': 'DEMO-PRES-WINNER',
             'yesPrice': 0.07,
             'noPrice': 0.93,
+            'yesAsk': 0.09,
+            'noAsk': 0.95,
+            'lastPrice': 0.07,
+            'spread': 2,
             'volume': 28000,
             'openInterest': 8500,
             'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 720 * 3600)),
             'status': 'open',
+            'webUrl': None,
             'isDemo': True
         },
         # Binary markets continued
@@ -483,10 +518,15 @@ def get_demo_markets():
             'eventTicker': 'DEMO-NYCTEMP',
             'yesPrice': 0.82,
             'noPrice': 0.18,
+            'yesAsk': 0.84,
+            'noAsk': 0.20,
+            'lastPrice': 0.82,
+            'spread': 2,
             'volume': 8500,
             'openInterest': 2100,
             'expiresAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 18 * 3600)),
             'status': 'open',
+            'webUrl': None,
             'isDemo': True
         }
     ]
