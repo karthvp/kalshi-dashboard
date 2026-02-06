@@ -40,13 +40,13 @@ from backtester.kalshi_api import KalshiClient, transform_to_ohlcv, transform_ma
 # Import new modules for database and alerts
 try:
     from server.database import init_schema, test_connection, is_configured as db_configured
-    from server.data_collector import DataCollector, get_price_history, get_ohlcv_candles, get_market_stats, get_outcomes_data, get_latest_price
+    from server.data_collector import DataCollector, get_price_history, get_ohlcv_candles, get_market_stats, get_outcomes_data, get_latest_price, get_latest_prices, get_historical_signals
     from server.notifications import TelegramNotifier
     from server.alert_manager import AlertManager, MarketScanner
 except ImportError:
     # Handle relative imports when running directly
     from database import init_schema, test_connection, is_configured as db_configured
-    from data_collector import DataCollector, get_price_history, get_ohlcv_candles, get_market_stats, get_outcomes_data, get_latest_price
+    from data_collector import DataCollector, get_price_history, get_ohlcv_candles, get_market_stats, get_outcomes_data, get_latest_price, get_latest_prices, get_historical_signals
     from notifications import TelegramNotifier
     from alert_manager import AlertManager, MarketScanner
 
@@ -998,24 +998,28 @@ def api_stop_scanner():
 def enrich_outcomes_with_settlement(outcomes):
     """
     For each outcome, determine settlement price using priority cascade:
-    1. Kalshi API result field for resolved markets
-    2. Latest price from price_history for expired markets
-    3. Current market bid price for active markets (marked unrealized)
+    1. TimescaleDB price_history (fast batch lookup) for latest prices
+    2. Kalshi API result field for definitively settled markets (yes/no)
+    3. Mark status based on available data
     """
     if not outcomes:
         return outcomes
 
     # Collect unique tickers
     tickers = list(set(o['ticker'] for o in outcomes if o.get('ticker')))
-    settlement_cache = {}
 
+    # Step 1: Batch fetch latest prices from TimescaleDB (single query)
+    latest_prices = get_latest_prices(tickers)
+
+    # Step 2: Try Kalshi API only for tickers we want definitive settlement
+    settlement_cache = {}
     client = get_api()
 
     for ticker in tickers:
         settlement = None
-        status = 'unknown'
+        status = 'active'
 
-        # Skip Kalshi API for demo tickers
+        # Try Kalshi API for definitive result (skip demo tickers)
         if not ticker.startswith('DEMO-') and client:
             try:
                 market_data = client.get_market(ticker)
@@ -1028,31 +1032,18 @@ def enrich_outcomes_with_settlement(outcomes):
                 elif result == 'no':
                     settlement = 0.00
                     status = 'settled'
-                elif market.get('status') == 'closed' or market.get('close_time'):
-                    # Market closed but no result yet - use latest price
-                    latest = get_latest_price(ticker)
-                    if latest is not None:
-                        settlement = latest
-                        status = 'expired'
-                else:
-                    # Active market - use current yes bid
-                    yes_bid = market.get('yes_bid')
-                    if yes_bid is not None:
-                        settlement = yes_bid / 100.0 if yes_bid > 1 else yes_bid
-                        status = 'active'
+                elif market.get('status') == 'closed':
+                    status = 'expired'
             except Exception as e:
                 logger.debug(f"[Outcomes] Could not fetch market {ticker}: {e}")
 
-        # Fallback to price_history
-        if settlement is None:
-            latest = get_latest_price(ticker)
-            if latest is not None:
-                settlement = latest
-                status = 'active' if status == 'unknown' else status
+        # Use TimescaleDB price as settlement if no definitive result
+        if settlement is None and ticker in latest_prices:
+            settlement = latest_prices[ticker]
 
         settlement_cache[ticker] = {'settlement': settlement, 'status': status}
 
-    # Enrich each outcome
+    # Step 3: Enrich each outcome with settlement and P&L
     for outcome in outcomes:
         ticker = outcome.get('ticker')
         cache_entry = settlement_cache.get(ticker, {})
@@ -1062,7 +1053,7 @@ def enrich_outcomes_with_settlement(outcomes):
         outcome['settlement_price'] = settlement
         outcome['status'] = status
 
-        # Calculate P&L
+        # Calculate P&L: (settlement - entry) * $100 for BUY, inverse for SELL
         alert_price = outcome.get('price')
         if settlement is not None and alert_price is not None:
             if outcome.get('signal_type') == 'BUY':
@@ -1134,6 +1125,12 @@ def api_get_outcomes():
     try:
         limit = validate_limit(request.args.get('limit', 200, type=int), max_val=500, default=200)
         outcomes = get_outcomes_data(limit)
+
+        # If signals table is empty, reconstruct from price_history
+        if not outcomes:
+            logger.info("[Outcomes] No signals in DB, reconstructing from price_history")
+            outcomes = get_historical_signals(limit)
+
         outcomes = enrich_outcomes_with_settlement(outcomes)
         summary = calculate_outcomes_summary(outcomes)
 

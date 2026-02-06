@@ -222,8 +222,8 @@
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
                 <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
               </svg>
-              <p class="text-muted mb-2">No alerts have been sent yet.</p>
-              <p class="text-sm text-secondary">Configure Telegram notifications and enable the market scanner to start receiving alerts.</p>
+              <p class="text-muted mb-2">No signal data available yet.</p>
+              <p class="text-sm text-secondary">The system needs at least 20 price snapshots per market to generate signals. Data collection happens every 5 minutes.</p>
             </div>
           </div>
         </section>
@@ -307,7 +307,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <template x-for="outcome in filteredOutcomes" :key="outcome.id">
+                  <template x-for="(outcome, idx) in filteredOutcomes" :key="idx">
                     <tr class="table-row-highlight">
                       <td class="font-mono text-sm" x-text="formatDate(outcome.time)"></td>
                       <td>

@@ -10,6 +10,7 @@ from typing import Dict, List, Optional, Callable
 from .notifications import TelegramNotifier
 from .signal_scorer import calculate_signal_strength, get_signal_grade
 from .database import get_cursor, is_configured as db_configured
+from psycopg2.extras import Json
 
 
 class AlertManager:
@@ -132,7 +133,7 @@ class AlertManager:
                     alert.get('type'),
                     alert.get('price'),
                     alert.get('confidence'),
-                    alert.get('indicators'),
+                    Json(alert.get('indicators')) if alert.get('indicators') else None,
                     alert.get('reason'),
                     True
                 ))
