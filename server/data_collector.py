@@ -28,6 +28,7 @@ class DataCollector:
         self.last_collection: Optional[datetime] = None
         self.total_snapshots = 0
         self.errors = 0
+        self.paper_trader = None  # Set externally after init
 
     def start(self):
         """Start background collection thread."""
@@ -123,6 +124,13 @@ class DataCollector:
             self.total_snapshots += collected
             self.last_collection = now
             print(f"[DataCollector] Collected {collected} market snapshots")
+
+            # Update paper portfolio mark-to-market
+            if self.paper_trader:
+                try:
+                    self.paper_trader.update_portfolio()
+                except Exception as e:
+                    print(f"[DataCollector] Paper portfolio update error: {e}")
 
     def get_status(self) -> dict:
         """Get collector status."""
@@ -403,11 +411,26 @@ def _detect_signals(closes, times, volumes):
     """Run key strategies against price data and return detected signals."""
     import numpy as np
 
+    # Run binary-market-specific strategies first
+    try:
+        from .binary_strategies import run_binary_strategies
+        binary_signals = run_binary_strategies(closes, times, volumes)
+    except ImportError:
+        try:
+            from binary_strategies import run_binary_strategies
+            binary_signals = run_binary_strategies(closes, times, volumes)
+        except ImportError:
+            binary_signals = []
+
     closes_arr = np.array(closes)
     signals = []
 
-    # VWAP Reversion
-    vwap = np.cumsum(closes_arr) / np.arange(1, len(closes_arr) + 1)
+    # VWAP Reversion (volume-weighted average price)
+    volumes_arr = np.array(volumes, dtype=float)
+    # Avoid division by zero if all volumes are 0
+    cum_vol = np.cumsum(volumes_arr)
+    cum_vol = np.where(cum_vol == 0, 1, cum_vol)
+    vwap = np.cumsum(closes_arr * volumes_arr) / cum_vol
     deviation = (closes_arr - vwap) / np.where(vwap != 0, vwap, 1)
     position = None
 
@@ -508,7 +531,297 @@ def _detect_signals(closes, times, volumes):
             })
             position = None
 
+    # Add binary strategy signals
+    signals.extend(binary_signals)
+
     return signals
+
+
+def get_strategy_performance() -> list:
+    """
+    Calculate real strategy performance from signals + price_history.
+    Returns a list of strategy performance dicts.
+    """
+    with get_cursor(dict_cursor=True) as cur:
+        if cur is None:
+            return []
+
+        # First check if we have signals
+        cur.execute("SELECT COUNT(*) as cnt FROM signals")
+        signal_count = cur.fetchone()['cnt']
+
+        if signal_count == 0:
+            # Reconstruct from price_history
+            signals = get_historical_signals(500)
+        else:
+            signals = get_outcomes_data(500)
+
+        if not signals:
+            return []
+
+        # Get latest prices for all tickers
+        tickers = list(set(s['ticker'] for s in signals if s.get('ticker')))
+        latest_prices = get_latest_prices(tickers) if tickers else {}
+
+        # Group by strategy and calculate P&L
+        from collections import defaultdict
+        strategy_stats = defaultdict(lambda: {
+            'wins': 0, 'losses': 0, 'total_pnl': 0.0,
+            'trades': [], 'best_pnl': None, 'worst_pnl': None
+        })
+
+        for s in signals:
+            sid = s.get('strategy_id', 'unknown')
+            entry_price = s.get('price')
+            ticker = s.get('ticker')
+            signal_type = s.get('signal_type')
+
+            if entry_price is None or ticker is None:
+                continue
+
+            settlement = latest_prices.get(ticker)
+            if settlement is None:
+                continue
+
+            # Calculate P&L for binary market
+            if signal_type == 'BUY':
+                pnl = round((settlement - entry_price) * 100, 2)
+            elif signal_type == 'SELL':
+                pnl = round((entry_price - settlement) * 100, 2)
+            else:
+                continue
+
+            stats = strategy_stats[sid]
+            if pnl > 0:
+                stats['wins'] += 1
+            else:
+                stats['losses'] += 1
+            stats['total_pnl'] += pnl
+            stats['trades'].append({
+                'ticker': ticker,
+                'signal_type': signal_type,
+                'entry_price': entry_price,
+                'settlement': settlement,
+                'pnl': pnl,
+                'time': s.get('time'),
+                'market_title': s.get('market_title')
+            })
+
+            if stats['best_pnl'] is None or pnl > stats['best_pnl']:
+                stats['best_pnl'] = pnl
+            if stats['worst_pnl'] is None or pnl < stats['worst_pnl']:
+                stats['worst_pnl'] = pnl
+
+        # Strategy metadata
+        strategy_names = {
+            'vwap-reversion': 'VWAP Reversion',
+            'rsi-divergence': 'RSI Divergence',
+            'momentum-breakout': 'Momentum Breakout',
+            'volume-spike': 'Volume Spike Reversal',
+            'mean-reversion-bands': 'Bollinger Band Mean Reversion',
+            'scalping-spread': 'Scalping Spread',
+            'breakout-consolidation': 'Breakout Consolidation',
+            'pairs-arbitrage': 'Pairs Arbitrage',
+            'trend-following-ema': 'Trend Following EMA',
+            'news-momentum': 'News Momentum',
+            # Binary market strategies
+            'probability-mispricing': 'Probability Mispricing',
+            'time-decay': 'Time Decay Convergence',
+            'overreaction-reversion': 'Overreaction Reversion',
+            'spread-liquidity': 'Spread/Liquidity',
+        }
+
+        strategy_types = {
+            'vwap-reversion': 'mean-reversion',
+            'rsi-divergence': 'mean-reversion',
+            'momentum-breakout': 'momentum',
+            'volume-spike': 'volume',
+            'mean-reversion-bands': 'mean-reversion',
+            'scalping-spread': 'scalping',
+            'breakout-consolidation': 'breakout',
+            'pairs-arbitrage': 'arbitrage',
+            'trend-following-ema': 'trend',
+            'news-momentum': 'momentum',
+            # Binary market strategies
+            'probability-mispricing': 'probability',
+            'time-decay': 'convergence',
+            'overreaction-reversion': 'mean-reversion',
+            'spread-liquidity': 'volume',
+        }
+
+        results = []
+        for sid, stats in strategy_stats.items():
+            total = stats['wins'] + stats['losses']
+            win_rate = (stats['wins'] / total * 100) if total > 0 else 0
+
+            results.append({
+                'id': sid,
+                'name': strategy_names.get(sid, sid.replace('-', ' ').title()),
+                'type': strategy_types.get(sid, 'other'),
+                'totalTrades': total,
+                'wins': stats['wins'],
+                'losses': stats['losses'],
+                'winRate': round(win_rate, 1),
+                'totalPnL': round(stats['total_pnl'], 2),
+                'bestTrade': stats['best_pnl'],
+                'worstTrade': stats['worst_pnl'],
+                'avgPnL': round(stats['total_pnl'] / total, 2) if total > 0 else 0
+            })
+
+        # Sort by total P&L descending
+        results.sort(key=lambda x: x['totalPnL'], reverse=True)
+        return results
+
+
+def get_dashboard_summary() -> dict:
+    """
+    Get real aggregate dashboard metrics from DB data.
+    """
+    perf = get_strategy_performance()
+
+    if not perf:
+        return {
+            'totalPnL': 0,
+            'winRate': 0,
+            'totalTrades': 0,
+            'bestStrategy': '-',
+            'activeStrategies': 0,
+            'lastUpdated': datetime.utcnow().isoformat()
+        }
+
+    total_pnl = sum(s['totalPnL'] for s in perf)
+    total_trades = sum(s['totalTrades'] for s in perf)
+    total_wins = sum(s['wins'] for s in perf)
+    win_rate = (total_wins / total_trades * 100) if total_trades > 0 else 0
+
+    best = perf[0] if perf else None  # Already sorted by P&L
+
+    return {
+        'totalPnL': round(total_pnl, 2),
+        'winRate': round(win_rate, 1),
+        'totalTrades': total_trades,
+        'bestStrategy': best['name'] if best else '-',
+        'activeStrategies': len(perf),
+        'lastUpdated': datetime.utcnow().isoformat()
+    }
+
+
+def get_recent_trades(limit: int = 20) -> list:
+    """
+    Get recent signals with P&L from real data.
+    """
+    with get_cursor(dict_cursor=True) as cur:
+        if cur is None:
+            return []
+
+        # Check signals table first
+        cur.execute("SELECT COUNT(*) as cnt FROM signals")
+        signal_count = cur.fetchone()['cnt']
+
+        if signal_count > 0:
+            signals = get_outcomes_data(limit)
+        else:
+            signals = get_historical_signals(limit)
+
+        if not signals:
+            return []
+
+        # Get latest prices
+        tickers = list(set(s['ticker'] for s in signals if s.get('ticker')))
+        latest_prices = get_latest_prices(tickers) if tickers else {}
+
+        trades = []
+        for s in signals[:limit]:
+            entry_price = s.get('price')
+            ticker = s.get('ticker')
+            signal_type = s.get('signal_type')
+            settlement = latest_prices.get(ticker)
+
+            pnl = None
+            if entry_price is not None and settlement is not None:
+                if signal_type == 'BUY':
+                    pnl = round((settlement - entry_price) * 100, 2)
+                elif signal_type == 'SELL':
+                    pnl = round((entry_price - settlement) * 100, 2)
+
+            trades.append({
+                'time': s.get('time'),
+                'ticker': ticker,
+                'market_title': s.get('market_title'),
+                'strategy_id': s.get('strategy_id'),
+                'signal_type': signal_type,
+                'entry_price': entry_price,
+                'current_price': settlement,
+                'pnl': pnl,
+                'confidence': s.get('confidence')
+            })
+
+        return trades
+
+
+def get_cached_settlements() -> dict:
+    """
+    Get cached settlement results from the markets table.
+    Returns {ticker: {'result': 'yes'/'no', 'settled_at': datetime}} for settled markets.
+    """
+    with get_cursor(dict_cursor=True) as cur:
+        if cur is None:
+            return {}
+
+        cur.execute("""
+            SELECT ticker, settlement_result, settled_at
+            FROM markets
+            WHERE settlement_result IS NOT NULL
+        """)
+
+        result = {}
+        for row in cur.fetchall():
+            result[row['ticker']] = {
+                'result': row['settlement_result'],
+                'settled_at': row['settled_at']
+            }
+        return result
+
+
+def cache_settlement(ticker: str, result: str):
+    """
+    Cache a market settlement result.
+    Args:
+        ticker: Market ticker
+        result: 'yes' or 'no'
+    """
+    with get_cursor() as cur:
+        if cur is None:
+            return
+
+        cur.execute("""
+            UPDATE markets
+            SET settlement_result = %s,
+                settled_at = NOW(),
+                market_status = 'settled'
+            WHERE ticker = %s
+        """, (result, ticker))
+
+
+def get_unsettled_tickers() -> list:
+    """Get tickers that have signals but no cached settlement result."""
+    with get_cursor(dict_cursor=True) as cur:
+        if cur is None:
+            return []
+
+        cur.execute("""
+            SELECT DISTINCT m.ticker
+            FROM markets m
+            WHERE m.settlement_result IS NULL
+              AND m.ticker IN (
+                  SELECT DISTINCT ticker FROM signals WHERE ticker IS NOT NULL
+                  UNION
+                  SELECT DISTINCT ticker FROM price_history
+              )
+            LIMIT 50
+        """)
+
+        return [row['ticker'] for row in cur.fetchall()]
 
 
 def get_latest_price(ticker: str) -> float:

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings - Kalshi Dashboard</title>
+  <meta name="description" content="Configure trading preferences, strategy selection, and alert thresholds.">
+  <meta name="theme-color" content="#10b981">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/components.css">
+
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="js/auth.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <div class="nav-brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>
+          </svg>
+        </div>
+        <span>Kalshi Dashboard</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="index.html" class="nav-link">Overview</a>
+        <a href="explore.html" class="nav-link">Explore</a>
+        <a href="correlations.html" class="nav-link">Correlations</a>
+        <a href="strategies.html" class="nav-link">Strategies</a>
+        <a href="outcomes.html" class="nav-link">Outcomes</a>
+        <a href="live.html" class="nav-link">Live</a>
+      </div>
+
+      <div class="nav-actions">
+        <script>if(getUserPicture()){document.write('<img src="'+getUserPicture()+'" class="nav-user-avatar" referrerpolicy="no-referrer" alt="User">');}if(getUserName()){document.write('<span class="nav-user-name">'+getUserName()+'</span>');}</script>
+        <button class="btn btn-ghost btn-sm" onclick="logout()" title="Logout">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
+        <button class="theme-toggle" @click="$store.app.toggleTheme()" aria-label="Toggle theme">
+          <div class="theme-toggle-thumb">
+            <svg x-show="$store.app.theme === 'light'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="5"/>
+              <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+            </svg>
+            <svg x-show="$store.app.theme === 'dark'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </div>
+        </button>
+        <button class="nav-menu-btn" @click="$store.app.toggleMobileMenu()">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12h18M3 6h18M3 18h18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Mobile Navigation -->
+  <div class="mobile-nav" :class="{ 'open': $store.app.mobileMenuOpen }" @click.self="$store.app.closeMobileMenu()">
+    <div class="mobile-nav-panel">
+      <button class="btn btn-ghost btn-icon" @click="$store.app.closeMobileMenu()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+      <div class="mobile-nav-links">
+        <a href="index.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Overview</a>
+        <a href="explore.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Explore</a>
+        <a href="correlations.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Correlations</a>
+        <a href="strategies.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Strategies</a>
+        <a href="outcomes.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Outcomes</a>
+        <a href="live.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Live</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main x-data="settings" x-init="init()">
+    <section class="container py-8">
+      <h1 class="text-3xl font-bold mb-2 animate-fade-in-up">Settings</h1>
+      <p class="text-secondary animate-fade-in-up stagger-1">
+        Configure your trading preferences, strategy selection, and alert thresholds.
+      </p>
+    </section>
+
+    <!-- Success Message -->
+    <section class="container mb-4" x-show="saveMessage" x-cloak>
+      <div class="card" style="background: var(--emerald-500); border: none; color: white;">
+        <div class="card-body py-3">
+          <span x-text="saveMessage"></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Confidence Threshold -->
+        <div class="card animate-fade-in-up">
+          <div class="card-header">
+            <h2 class="text-lg font-semibold">Alert Confidence</h2>
+          </div>
+          <div class="card-body">
+            <label class="text-sm text-muted mb-2 block">Minimum confidence threshold for alerts</label>
+            <input type="range" min="50" max="95" step="5"
+                   :value="preferences.min_confidence * 100"
+                   @input="preferences.min_confidence = $event.target.value / 100"
+                   class="w-full" style="accent-color: var(--primary-500);">
+            <div class="flex justify-between text-sm mt-2">
+              <span class="text-muted">Aggressive (50%)</span>
+              <span class="font-mono font-bold" x-text="(preferences.min_confidence * 100).toFixed(0) + '%'"></span>
+              <span class="text-muted">Conservative (95%)</span>
+            </div>
+
+            <!-- Presets -->
+            <div class="flex gap-2 mt-4">
+              <button class="btn btn-sm btn-secondary" @click="applyPreset('conservative')">Conservative</button>
+              <button class="btn btn-sm btn-secondary" @click="applyPreset('moderate')">Moderate</button>
+              <button class="btn btn-sm btn-secondary" @click="applyPreset('aggressive')">Aggressive</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Watchlist -->
+        <div class="card animate-fade-in-up">
+          <div class="card-header">
+            <h2 class="text-lg font-semibold">Watchlist</h2>
+          </div>
+          <div class="card-body">
+            <div class="flex gap-2 mb-3">
+              <input type="text" x-model="newWatchlistTicker" placeholder="Add ticker..." @keyup.enter="addToWatchlist()"
+                     class="flex-1 px-3 py-2 bg-secondary text-primary rounded-lg border border-color focus:border-primary-500 focus:outline-none font-mono text-sm">
+              <button class="btn btn-sm btn-primary" @click="addToWatchlist()">Add</button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <template x-for="(ticker, idx) in preferences.watchlist" :key="ticker">
+                <span class="badge badge-secondary" style="cursor: pointer;" @click="removeFromWatchlist(idx)">
+                  <span x-text="ticker"></span>
+                  <span class="ml-1 opacity-50">x</span>
+                </span>
+              </template>
+              <span x-show="preferences.watchlist.length === 0" class="text-sm text-muted">No tickers in watchlist</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Strategy Toggles -->
+        <div class="card animate-fade-in-up lg:col-span-2">
+          <div class="card-header">
+            <h2 class="text-lg font-semibold">Enabled Strategies</h2>
+            <div class="flex gap-2">
+              <button class="btn btn-sm btn-ghost" @click="selectAllStrategies()">Select All</button>
+              <button class="btn btn-sm btn-ghost" @click="deselectAllStrategies()">Deselect All</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <template x-for="s in allStrategies" :key="s.id">
+                <label class="flex items-center gap-3 p-3 rounded-lg border border-color cursor-pointer hover:bg-secondary"
+                       :class="isStrategyEnabled(s.id) ? 'bg-secondary' : ''">
+                  <input type="checkbox" :checked="isStrategyEnabled(s.id)" @change="toggleStrategy(s.id)"
+                         style="accent-color: var(--primary-500); width: 18px; height: 18px;">
+                  <div>
+                    <div class="font-medium text-sm" x-text="s.name"></div>
+                    <div class="text-xs text-muted" x-text="s.type"></div>
+                  </div>
+                </label>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <!-- Category Filters -->
+        <div class="card animate-fade-in-up">
+          <div class="card-header">
+            <h2 class="text-lg font-semibold">Market Categories</h2>
+          </div>
+          <div class="card-body">
+            <p class="text-sm text-muted mb-3">Leave empty to scan all categories.</p>
+            <div class="flex flex-wrap gap-2">
+              <template x-for="cat in availableCategories" :key="cat">
+                <button class="pill" :class="{ 'active': preferences.enabled_categories.includes(cat) }"
+                        @click="toggleCategory(cat)" x-text="cat">
+                </button>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <!-- Database Management -->
+        <div class="card animate-fade-in-up">
+          <div class="card-header">
+            <h2 class="text-lg font-semibold">Database Management</h2>
+          </div>
+          <div class="card-body">
+            <div class="grid grid-cols-2 gap-4 mb-4">
+              <div>
+                <label class="text-sm text-muted block mb-1">Retention (days)</label>
+                <input type="number" x-model="retentionDays" min="7" max="365"
+                       class="w-full px-3 py-2 bg-secondary text-primary rounded-lg border border-color focus:border-primary-500 focus:outline-none font-mono text-sm">
+              </div>
+              <div class="flex items-end">
+                <button class="btn btn-sm btn-secondary w-full" @click="setRetention()">Apply Retention</button>
+              </div>
+            </div>
+            <button class="btn btn-sm btn-secondary w-full mb-2" @click="archiveSignals()">Archive Old Signals (90d+)</button>
+            <button class="btn btn-sm btn-danger w-full" @click="resetPaperPortfolio()" style="opacity: 0.7;">Reset Paper Portfolio</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Save Button -->
+      <div class="mt-6 mb-8">
+        <button class="btn btn-primary btn-lg w-full" @click="savePreferences()">Save Preferences</button>
+      </div>
+    </div>
+
+    <footer class="footer container">
+      <div class="footer-content">
+        <div class="footer-text">Kalshi Trading Dashboard</div>
+      </div>
+    </footer>
+  </main>
+
+  <script src="js/data-loader.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/animations.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -178,6 +178,35 @@
       font-size: var(--text-xs);
       color: var(--text-muted);
     }
+
+    .google-signin-wrapper {
+      display: flex;
+      justify-content: center;
+      margin-bottom: var(--space-4);
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      margin: var(--space-4) 0;
+      color: var(--text-muted);
+      font-size: var(--text-xs);
+    }
+
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .login-loading {
+      text-align: center;
+      padding: var(--space-4);
+      color: var(--text-muted);
+      font-size: var(--text-sm);
+    }
   </style>
 </head>
 <body>
@@ -193,7 +222,7 @@
           </svg>
         </div>
         <h1 class="login-title">Kalshi Dashboard</h1>
-        <p class="login-subtitle">Enter password to access</p>
+        <p class="login-subtitle" id="login-subtitle">Sign in to access your dashboard</p>
       </div>
 
       <div class="login-body">
@@ -201,23 +230,50 @@
           Incorrect password. Please try again.
         </div>
 
-        <form id="login-form" onsubmit="return handleLogin(event)">
-          <div class="form-group">
-            <label class="form-label" for="password">Password</label>
-            <input
-              type="password"
-              id="password"
-              class="form-input"
-              placeholder="Enter password"
-              autocomplete="current-password"
-              required
-            >
-          </div>
+        <!-- Loading state while checking auth config -->
+        <div id="login-loading" class="login-loading">
+          Checking authentication...
+        </div>
 
-          <button type="submit" class="login-btn btn-shine">
-            Access Dashboard
-          </button>
-        </form>
+        <!-- Google Sign-In (shown when GOOGLE_CLIENT_ID is configured) -->
+        <div id="google-auth" style="display: none;">
+          <div class="google-signin-wrapper">
+            <div id="g_id_onload"
+              data-callback="handleGoogleCallback"
+              data-auto_prompt="false">
+            </div>
+            <div class="g_id_signin"
+              data-type="standard"
+              data-size="large"
+              data-theme="outline"
+              data-text="sign_in_with"
+              data-shape="rectangular"
+              data-logo_alignment="left"
+              data-width="320">
+            </div>
+          </div>
+        </div>
+
+        <!-- Fallback password form (shown when no GOOGLE_CLIENT_ID) -->
+        <div id="password-auth" style="display: none;">
+          <form id="login-form" onsubmit="return handleLogin(event)">
+            <div class="form-group">
+              <label class="form-label" for="password">Password</label>
+              <input
+                type="password"
+                id="password"
+                class="form-input"
+                placeholder="Enter password"
+                autocomplete="current-password"
+                required
+              >
+            </div>
+
+            <button type="submit" class="login-btn btn-shine">
+              Access Dashboard
+            </button>
+          </form>
+        </div>
       </div>
 
       <div class="login-footer">
@@ -227,33 +283,116 @@
   </div>
 
   <script>
-    // Check if already authenticated
-    if (localStorage.getItem('kalshi-auth') === 'authenticated') {
-      window.location.href = 'index.html';
+    // Check if already authenticated with valid token
+    (function() {
+      var token = localStorage.getItem('kalshi-auth');
+      if (token && token !== 'authenticated') {
+        // Check JWT expiry
+        try {
+          var parts = token.split('.');
+          if (parts.length === 3) {
+            var payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+            if (payload.exp && payload.exp > Date.now() / 1000) {
+              window.location.href = 'index.html';
+              return;
+            }
+          }
+        } catch (e) {
+          // Invalid JWT, continue to login
+        }
+      } else if (token === 'authenticated') {
+        // Fallback mode - still valid
+        window.location.href = 'index.html';
+        return;
+      }
+    })();
+
+    // Google Sign-In callback
+    function handleGoogleCallback(response) {
+      var credential = response.credential;
+      if (!credential) return;
+
+      // Decode the JWT payload to get user info
+      try {
+        var parts = credential.split('.');
+        var payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+
+        localStorage.setItem('kalshi-auth', credential);
+        localStorage.setItem('kalshi-user-id', payload.email || '');
+        localStorage.setItem('kalshi-user-name', payload.name || '');
+        localStorage.setItem('kalshi-user-picture', payload.picture || '');
+
+        window.location.href = 'index.html';
+      } catch (e) {
+        var errorEl = document.getElementById('error-message');
+        errorEl.textContent = 'Sign-in failed. Please try again.';
+        errorEl.classList.add('show');
+        setTimeout(function() { errorEl.classList.remove('show'); }, 3000);
+      }
     }
 
+    // Fallback password login
     function handleLogin(event) {
       event.preventDefault();
 
-      const password = document.getElementById('password').value;
-      const errorEl = document.getElementById('error-message');
+      var password = document.getElementById('password').value;
+      var errorEl = document.getElementById('error-message');
 
       if (password === 'rocket') {
-        localStorage.setItem('kalshi-auth', 'authenticated');
+        localStorage.setItem('kalshi-auth', 'fallback-auth');
+        localStorage.setItem('kalshi-user-id', 'default');
+        localStorage.setItem('kalshi-user-name', 'Local User');
+        localStorage.setItem('kalshi-user-picture', '');
         window.location.href = 'index.html';
       } else {
+        errorEl.textContent = 'Incorrect password. Please try again.';
         errorEl.classList.add('show');
         document.getElementById('password').value = '';
         document.getElementById('password').focus();
-
-        // Remove error after 3 seconds
-        setTimeout(() => {
-          errorEl.classList.remove('show');
-        }, 3000);
+        setTimeout(function() { errorEl.classList.remove('show'); }, 3000);
       }
 
       return false;
     }
+
+    // Detect auth mode and show appropriate UI
+    function initAuthUI() {
+      fetch('/api/auth/config')
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          document.getElementById('login-loading').style.display = 'none';
+
+          if (data.google_client_id) {
+            // Google Auth available - load Google Identity Services
+            document.getElementById('google-auth').style.display = 'block';
+            document.getElementById('login-subtitle').textContent = 'Sign in with Google to continue';
+
+            // Dynamically set the client ID on the onload div
+            var onloadDiv = document.getElementById('g_id_onload');
+            onloadDiv.setAttribute('data-client_id', data.google_client_id);
+
+            // Load Google Identity Services script
+            var script = document.createElement('script');
+            script.src = 'https://accounts.google.com/gsi/client';
+            script.async = true;
+            script.defer = true;
+            document.head.appendChild(script);
+          } else {
+            // No Google Auth - show password fallback
+            document.getElementById('password-auth').style.display = 'block';
+            document.getElementById('login-subtitle').textContent = 'Enter password to access';
+          }
+        })
+        .catch(function() {
+          // API not reachable - show password fallback
+          document.getElementById('login-loading').style.display = 'none';
+          document.getElementById('password-auth').style.display = 'block';
+          document.getElementById('login-subtitle').textContent = 'Enter password to access';
+        });
+    }
+
+    // Initialize on load
+    initAuthUI();
   </script>
 </body>
 </html>

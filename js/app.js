@@ -56,70 +56,80 @@ document.addEventListener('alpine:init', () => {
       targetPnL: 0,
       winRate: 0,
       targetWinRate: 0,
-      activeMarkets: 0,
-      targetActiveMarkets: 0,
-      bestStrategy: '-'
+      activeStrategies: 0,
+      targetActiveStrategies: 0,
+      totalTrades: 0,
+      wins: 0,
+      losses: 0,
+      bestStrategy: '-',
+      bestStrategyWinRate: 0,
+      bestStrategyPnL: 0
     },
     strategies: [],
-    recommendations: [],
+    recentTrades: [],
+    paperSummary: null,
     loaded: false,
 
-    init() {
-      console.log('[Dashboard] Initializing with embedded data...');
+    async init() {
+      console.log('[Dashboard] Initializing with real data...');
 
-      // Use embedded data directly
-      const latest = window.LATEST_RESULTS || {};
-      const strategiesData = window.STRATEGIES_DATA || [];
-      const recommended = window.RECOMMENDED_MARKETS || [];
+      try {
+        const [summaryRes, perfRes, tradesRes, paperRes] = await Promise.all([
+          fetch('/api/dashboard/summary').then(r => r.json()).catch(() => null),
+          fetch('/api/strategies/performance').then(r => r.json()).catch(() => null),
+          fetch('/api/trades/recent?limit=10').then(r => r.json()).catch(() => null),
+          fetch('/api/paper/summary').then(r => r.json()).catch(() => null)
+        ]);
 
-      // Set target values for animation
-      this.kpis.targetPnL = latest.totalPnL || 2747;
-      this.kpis.targetWinRate = latest.winRate || 62.9;
-      this.kpis.targetActiveMarkets = latest.activeMarkets || 10;
-      this.kpis.bestStrategy = latest.bestStrategy || 'VWAP Reversion';
+        // Dashboard summary
+        if (summaryRes && summaryRes.success) {
+          const s = summaryRes.summary;
+          this.kpis.targetPnL = s.totalPnL || 0;
+          this.kpis.targetWinRate = s.winRate || 0;
+          this.kpis.targetActiveStrategies = s.activeStrategies || 0;
+          this.kpis.totalTrades = s.totalTrades || 0;
+          this.kpis.bestStrategy = s.bestStrategy || '-';
+          Alpine.store('app').setLastUpdated(s.lastUpdated || new Date().toISOString());
+        }
 
-      this.strategies = strategiesData;
-      this.recommendations = recommended.slice(0, 6);
+        // Strategy performance
+        if (perfRes && perfRes.success) {
+          this.strategies = perfRes.strategies || [];
+          // Find best strategy details
+          if (this.strategies.length > 0) {
+            const best = this.strategies[0]; // sorted by P&L
+            this.kpis.bestStrategyWinRate = best.winRate || 0;
+            this.kpis.bestStrategyPnL = best.totalPnL || 0;
+          }
+          // Sum wins/losses from strategies
+          this.kpis.wins = this.strategies.reduce((sum, s) => sum + (s.wins || 0), 0);
+          this.kpis.losses = this.strategies.reduce((sum, s) => sum + (s.losses || 0), 0);
+        }
 
-      console.log('[Dashboard] Strategies:', this.strategies.length, 'Recommendations:', this.recommendations.length);
+        // Recent trades
+        if (tradesRes && tradesRes.success) {
+          this.recentTrades = tradesRes.trades || [];
+        }
 
-      // Trigger counter animations
+        // Paper portfolio
+        if (paperRes && paperRes.success) {
+          this.paperSummary = paperRes.summary;
+        }
+
+      } catch (e) {
+        console.error('[Dashboard] Error fetching data:', e);
+      }
+
       this.$nextTick(() => {
         this.animateCounters();
         this.loaded = true;
       });
-
-      // Update last updated time
-      Alpine.store('app').setLastUpdated(latest.lastUpdated || new Date().toISOString());
     },
 
     animateCounters() {
-      // Animate P&L
-      animateValue(
-        val => this.kpis.totalPnL = val,
-        0,
-        this.kpis.targetPnL,
-        1500,
-        2
-      );
-
-      // Animate Win Rate
-      animateValue(
-        val => this.kpis.winRate = val,
-        0,
-        this.kpis.targetWinRate,
-        1500,
-        1
-      );
-
-      // Animate Active Markets
-      animateValue(
-        val => this.kpis.activeMarkets = Math.round(val),
-        0,
-        this.kpis.targetActiveMarkets,
-        1000,
-        0
-      );
+      animateValue(val => this.kpis.totalPnL = val, 0, this.kpis.targetPnL, 1500, 2);
+      animateValue(val => this.kpis.winRate = val, 0, this.kpis.targetWinRate, 1500, 1);
+      animateValue(val => this.kpis.activeStrategies = Math.round(val), 0, this.kpis.targetActiveStrategies, 1000, 0);
     },
 
     formatCurrency(value) {
@@ -147,15 +157,43 @@ document.addEventListener('alpine:init', () => {
     loaded: false,
     error: null,
 
-    init() {
-      console.log('[Strategies] Initializing with embedded data...');
+    async init() {
+      console.log('[Strategies] Initializing with real data...');
 
-      // Use embedded data directly
-      this.strategies = window.STRATEGIES_DATA || [];
+      // Build static descriptions lookup
+      const staticData = {};
+      (window.STRATEGIES_DATA || []).forEach(s => { staticData[s.id] = s; });
 
-      if (this.strategies.length === 0) {
-        this.error = 'No strategies found';
-        console.warn('[Strategies] No strategies in data');
+      try {
+        const res = await fetch('/api/strategies/performance');
+        const data = await res.json();
+
+        if (data.success && data.strategies && data.strategies.length > 0) {
+          // Merge real performance with static descriptions
+          this.strategies = data.strategies.map(s => ({
+            ...s,
+            description: (staticData[s.id] || {}).description || '',
+            preferredCategories: (staticData[s.id] || {}).preferredCategories || [],
+            optimalTimeframes: (staticData[s.id] || {}).optimalTimeframes || []
+          }));
+        } else {
+          // Fallback to static config with zero performance
+          this.strategies = (window.STRATEGIES_DATA || []).map(s => ({
+            ...s,
+            totalPnL: 0, wins: 0, losses: 0, avgPnL: 0, totalTrades: 0,
+            bestTrade: null, worstTrade: null, winRate: 0
+          }));
+          if (this.strategies.length === 0) {
+            this.error = 'No strategy data available';
+          }
+        }
+      } catch (e) {
+        console.error('[Strategies] Error fetching performance:', e);
+        this.strategies = (window.STRATEGIES_DATA || []).map(s => ({
+          ...s, totalPnL: 0, wins: 0, losses: 0, avgPnL: 0, totalTrades: 0,
+          bestTrade: null, worstTrade: null, winRate: 0
+        }));
+        this.error = 'Could not load live performance data';
       }
 
       this.loaded = true;
@@ -195,6 +233,39 @@ document.addEventListener('alpine:init', () => {
         'arbitrage': 'violet'
       };
       return colors[type] || 'primary';
+    },
+
+    optimizingId: null,
+    optimizeResult: null,
+
+    async optimizeStrategy(strategyId) {
+      this.optimizingId = strategyId;
+      this.optimizeResult = null;
+      try {
+        const res = await fetch(`/api/strategies/${strategyId}/optimize`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ strategy_id: strategyId })
+        });
+        const data = await res.json();
+        if (data.success) {
+          this.optimizeResult = data.optimization;
+        }
+      } catch (e) {
+        console.error('[Strategies] Optimize error:', e);
+      } finally {
+        this.optimizingId = null;
+      }
+    },
+
+    async loadOptimizedParams(strategyId) {
+      try {
+        const res = await fetch(`/api/strategies/${strategyId}/optimized-params`);
+        const data = await res.json();
+        return data.optimized || null;
+      } catch (e) {
+        return null;
+      }
     }
   }));
 
@@ -302,13 +373,49 @@ document.addEventListener('alpine:init', () => {
     selectedTradeId: null,
     exitReasons: [],
     loaded: false,
+    backtestTicker: '',
+    backtestRunning: false,
 
-    init() {
-      console.log('[Backtests] Initializing with embedded data...');
+    async init() {
+      console.log('[Backtests] Initializing with real data...');
 
-      // Use embedded data directly
-      this.trades = window.TRADES_DATA || [];
-      this.strategies = window.STRATEGIES_DATA || [];
+      // Fetch real trades and strategy performance
+      try {
+        const [perfRes, tradesRes] = await Promise.all([
+          fetch('/api/strategies/performance').then(r => r.json()).catch(() => null),
+          fetch('/api/trades/recent?limit=100').then(r => r.json()).catch(() => null)
+        ]);
+
+        if (perfRes && perfRes.success && perfRes.strategies.length > 0) {
+          this.strategies = perfRes.strategies;
+        } else {
+          this.strategies = window.STRATEGIES_DATA || [];
+        }
+
+        if (tradesRes && tradesRes.success && tradesRes.trades.length > 0) {
+          // Map API trades to expected format
+          this.trades = tradesRes.trades.map((t, i) => ({
+            id: i + 1,
+            strategy_id: t.strategy_id,
+            strategy: (t.strategy_id || '').split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
+            market: t.market_title || t.ticker,
+            direction: t.signal_type === 'BUY' ? 'long' : 'short',
+            entryPrice: t.entry_price,
+            exitPrice: t.current_price,
+            pnl: t.pnl || 0,
+            entryTime: t.time,
+            exitTime: null,
+            exitReason: t.pnl > 0 ? 'Take Profit' : 'Stop Loss'
+          }));
+        } else {
+          this.trades = window.TRADES_DATA || [];
+        }
+      } catch (e) {
+        console.error('[Backtests] Error fetching data:', e);
+        this.trades = window.TRADES_DATA || [];
+        this.strategies = window.STRATEGIES_DATA || [];
+      }
+
       this.equityData = window.EQUITY_DATA || {};
       this.loaded = true;
 
@@ -392,8 +499,8 @@ document.addEventListener('alpine:init', () => {
       const strategy = this.selectedStrategyData;
       const trades = this.filteredTrades;
 
-      // Strategy-level metrics
-      this.metrics.totalReturn = strategy.totalReturn || 0;
+      // Strategy-level metrics (use real API fields with fallback to old fields)
+      this.metrics.totalReturn = strategy.totalPnL || strategy.totalReturn || 0;
       this.metrics.winRate = strategy.winRate || 0;
       this.metrics.totalTrades = strategy.totalTrades || 0;
       this.metrics.profitFactor = strategy.profitFactor || 0;
@@ -404,8 +511,8 @@ document.addEventListener('alpine:init', () => {
       const tradeStats = this.calculateTradeStats(trades);
       this.metrics.avgWin = tradeStats.avgWin;
       this.metrics.avgLoss = tradeStats.avgLoss;
-      this.metrics.largestWin = tradeStats.largestWin;
-      this.metrics.largestLoss = tradeStats.largestLoss;
+      this.metrics.largestWin = strategy.bestTrade || tradeStats.largestWin;
+      this.metrics.largestLoss = strategy.worstTrade || tradeStats.largestLoss;
       this.metrics.avgHoldingPeriod = tradeStats.avgHoldingPeriod;
     },
 
@@ -499,6 +606,51 @@ document.addEventListener('alpine:init', () => {
         hour: '2-digit',
         minute: '2-digit'
       });
+    },
+
+    async runBacktest() {
+      if (!this.selectedStrategy || !this.backtestTicker.trim()) return;
+      this.backtestRunning = true;
+      try {
+        const res = await fetch('/api/backtests/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            strategy_id: this.selectedStrategy,
+            market_id: this.backtestTicker.trim()
+          })
+        });
+        const data = await res.json();
+        if (data.success && data.result) {
+          this.metrics = {
+            totalReturn: data.result.total_return || 0,
+            winRate: data.result.win_rate || 0,
+            totalTrades: data.result.total_trades || 0,
+            profitFactor: data.result.profit_factor || 0,
+            sharpeRatio: data.result.sharpe_ratio || 0,
+            maxDrawdown: data.result.max_drawdown || 0,
+            avgWin: 0, avgLoss: 0, largestWin: 0, largestLoss: 0,
+            avgHoldingPeriod: '-'
+          };
+          if (data.result.trades) {
+            this.trades = data.result.trades.map((t, i) => ({
+              id: i + 1, strategy_id: this.selectedStrategy,
+              strategy: this.selectedStrategyData.name || this.selectedStrategy,
+              market: this.backtestTicker.trim(),
+              direction: t.direction || 'long',
+              entryPrice: t.entry_price, exitPrice: t.exit_price,
+              pnl: t.pnl || 0, entryTime: t.entry_time,
+              exitTime: t.exit_time, exitReason: t.exit_reason || 'Unknown'
+            }));
+          }
+          this.exitReasons = this.calculateExitReasons();
+          this.$nextTick(() => this.initCharts());
+        }
+      } catch (e) {
+        console.error('[Backtests] Run backtest error:', e);
+      } finally {
+        this.backtestRunning = false;
+      }
     }
   }));
 
@@ -506,19 +658,40 @@ document.addEventListener('alpine:init', () => {
   Alpine.data('comparison', () => ({
     comparison: [],
     insights: [],
-    sortBy: 'totalReturn',
+    sortBy: 'totalPnL',
     sortDir: 'desc',
     loaded: false,
 
-    init() {
-      console.log('[Comparison] Initializing with embedded data...');
+    async init() {
+      console.log('[Comparison] Initializing with real data...');
 
-      // Use embedded data directly - already in correct format
-      const data = window.COMPARISON_DATA || { strategies: [], insights: [] };
-      this.comparison = data.strategies || [];
-      this.insights = data.insights || [];
+      try {
+        const res = await fetch('/api/strategies/performance');
+        const data = await res.json();
+
+        if (data.success && data.strategies && data.strategies.length > 0) {
+          this.comparison = data.strategies;
+          // Generate real insights
+          const sorted = [...data.strategies].sort((a, b) => b.totalPnL - a.totalPnL);
+          const bestReturn = sorted[0];
+          const bestWR = [...data.strategies].sort((a, b) => b.winRate - a.winRate)[0];
+          this.insights = [];
+          if (bestReturn) this.insights.push(`Highest P&L: ${bestReturn.name} ($${bestReturn.totalPnL.toFixed(2)})`);
+          if (bestWR) this.insights.push(`Best Win Rate: ${bestWR.name} (${bestWR.winRate}%)`);
+        } else {
+          // Fallback
+          const fallback = window.COMPARISON_DATA || { strategies: [], insights: [] };
+          this.comparison = fallback.strategies || [];
+          this.insights = fallback.insights || [];
+        }
+      } catch (e) {
+        console.error('[Comparison] Error fetching data:', e);
+        const fallback = window.COMPARISON_DATA || { strategies: [], insights: [] };
+        this.comparison = fallback.strategies || [];
+        this.insights = fallback.insights || [];
+      }
+
       this.loaded = true;
-
       console.log('[Comparison] Loaded', this.comparison.length, 'strategies');
     },
 
@@ -751,6 +924,8 @@ document.addEventListener('alpine:init', () => {
     usingDemoData: false,
     noDataForMarket: false,
     signalsLoading: false,
+    consensusData: null,
+    newsHeadlines: [],
 
     get categories() {
       const cats = [...new Set(this.markets.map(m => m.category).filter(Boolean))];
@@ -923,15 +1098,46 @@ document.addEventListener('alpine:init', () => {
 
       this.signalsLoading = true;
       try {
-        const res = await fetch(`/api/signals/${this.selectedMarket}/${this.selectedStrategy}`);
-        const data = await res.json();
-
-        if (data.success) {
-          this.signals = data.signals || [];
-          this.position = data.position;
-          this.metrics = data.metrics || {};
-          this.updateChartMarkers();
+        // Check if consensus mode
+        if (this.selectedStrategy === 'consensus') {
+          const res = await fetch(`/api/signals/consensus/${this.selectedMarket}`);
+          const data = await res.json();
+          if (data.success && data.consensus) {
+            this.consensusData = data.consensus;
+            this.signals = (data.consensus.individual_signals || []).map((s, i) => ({
+              index: i, time: '', type: s.signal, price: s.price,
+              reason: `${s.strategy_id} (weight: ${s.weight})`
+            }));
+            this.position = data.consensus.direction === 'BUY' ? { side: 'long' } : null;
+            this.metrics = {
+              totalSignals: this.signals.length,
+              buySignals: this.signals.filter(s => s.type === 'BUY').length,
+              sellSignals: this.signals.filter(s => s.type === 'SELL').length,
+              consensusScore: data.consensus.consensus_score,
+              direction: data.consensus.direction
+            };
+          }
+        } else {
+          const res = await fetch(`/api/signals/${this.selectedMarket}/${this.selectedStrategy}`);
+          const data = await res.json();
+          if (data.success) {
+            this.signals = data.signals || [];
+            this.position = data.position;
+            this.metrics = data.metrics || {};
+            this.updateChartMarkers();
+          }
+          this.consensusData = null;
         }
+
+        // Load news for context
+        const category = this.marketData?.category || 'all';
+        try {
+          const newsRes = await fetch(`/api/news?category=${category}&limit=5`);
+          const newsData = await newsRes.json();
+          if (newsData.success) {
+            this.newsHeadlines = newsData.headlines || [];
+          }
+        } catch (e) { /* news is optional */ }
       } catch (e) {
         console.error('[Live] Error loading signals:', e);
       } finally {
@@ -1337,6 +1543,273 @@ document.addEventListener('alpine:init', () => {
         width: width + '%',
         right: right + '%'
       };
+    }
+  }));
+
+  // Correlations Page Component (Enhancement #4)
+  Alpine.data('correlations', () => ({
+    tickers: [],
+    matrix: [],
+    pairs: [],
+    clusters: [],
+    divergences: [],
+    loading: true,
+
+    async init() {
+      console.log('[Correlations] Initializing...');
+      await this.loadData();
+    },
+
+    async loadData() {
+      this.loading = true;
+      try {
+        const [corrRes, divRes] = await Promise.all([
+          fetch('/api/correlations').then(r => r.json()).catch(() => null),
+          fetch('/api/correlations/divergences').then(r => r.json()).catch(() => null)
+        ]);
+
+        if (corrRes && corrRes.success) {
+          this.tickers = corrRes.correlations.tickers || [];
+          this.matrix = corrRes.correlations.matrix || [];
+          this.pairs = corrRes.correlations.pairs || [];
+          this.clusters = corrRes.clusters || [];
+          this.$nextTick(() => this.renderHeatmap());
+        }
+
+        if (divRes && divRes.success) {
+          this.divergences = divRes.divergences || [];
+        }
+      } catch (e) {
+        console.error('[Correlations] Error:', e);
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    renderHeatmap() {
+      const container = document.getElementById('heatmap-container');
+      if (!container || !this.tickers.length || typeof d3 === 'undefined') return;
+
+      container.innerHTML = '';
+      const n = this.tickers.length;
+      const cellSize = Math.min(30, Math.floor(600 / n));
+      const labelWidth = 100;
+      const width = labelWidth + n * cellSize;
+      const height = labelWidth + n * cellSize;
+
+      const svg = d3.select('#heatmap-container')
+        .append('svg')
+        .attr('width', width)
+        .attr('height', height);
+
+      const colorScale = d3.scaleLinear()
+        .domain([-1, 0, 1])
+        .range(['#ef4444', '#1e293b', '#10b981']);
+
+      // Cells
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          svg.append('rect')
+            .attr('class', 'heatmap-cell')
+            .attr('x', labelWidth + j * cellSize)
+            .attr('y', labelWidth + i * cellSize)
+            .attr('width', cellSize - 1)
+            .attr('height', cellSize - 1)
+            .attr('fill', colorScale(this.matrix[i][j]))
+            .attr('rx', 2)
+            .append('title')
+            .text(`${this.tickers[i]} / ${this.tickers[j]}: ${this.matrix[i][j].toFixed(3)}`);
+        }
+      }
+
+      // Labels
+      const shortLabel = (t) => t.length > 12 ? t.substring(0, 12) + '..' : t;
+      for (let i = 0; i < n; i++) {
+        svg.append('text')
+          .attr('class', 'heatmap-label')
+          .attr('x', labelWidth - 4)
+          .attr('y', labelWidth + i * cellSize + cellSize / 2 + 3)
+          .attr('text-anchor', 'end')
+          .text(shortLabel(this.tickers[i]));
+
+        svg.append('text')
+          .attr('class', 'heatmap-label')
+          .attr('x', labelWidth + i * cellSize + cellSize / 2)
+          .attr('y', labelWidth - 4)
+          .attr('text-anchor', 'middle')
+          .attr('transform', `rotate(-45, ${labelWidth + i * cellSize + cellSize / 2}, ${labelWidth - 4})`)
+          .text(shortLabel(this.tickers[i]));
+      }
+    }
+  }));
+
+  // Settings Page Component (Enhancement #8)
+  Alpine.data('settings', () => ({
+    preferences: {
+      min_confidence: 0.7,
+      enabled_strategies: [],
+      enabled_categories: [],
+      watchlist: [],
+      alert_channels: ['telegram']
+    },
+    allStrategies: [
+      { id: 'vwap-reversion', name: 'VWAP Reversion', type: 'mean-reversion' },
+      { id: 'rsi-divergence', name: 'RSI Divergence', type: 'mean-reversion' },
+      { id: 'momentum-breakout', name: 'Momentum Breakout', type: 'momentum' },
+      { id: 'volume-spike', name: 'Volume Spike Reversal', type: 'volume' },
+      { id: 'mean-reversion-bands', name: 'Bollinger Band Mean Reversion', type: 'mean-reversion' },
+      { id: 'scalping-spread', name: 'Scalping Spread', type: 'scalping' },
+      { id: 'breakout-consolidation', name: 'Breakout Consolidation', type: 'breakout' },
+      { id: 'pairs-arbitrage', name: 'Pairs Arbitrage', type: 'arbitrage' },
+      { id: 'trend-following-ema', name: 'Trend Following EMA', type: 'trend' },
+      { id: 'probability-mispricing', name: 'Probability Mispricing', type: 'probability' },
+      { id: 'time-decay', name: 'Time Decay Convergence', type: 'convergence' },
+      { id: 'overreaction-reversion', name: 'Overreaction Reversion', type: 'mean-reversion' },
+      { id: 'spread-liquidity', name: 'Spread/Liquidity', type: 'volume' },
+    ],
+    availableCategories: ['Economics', 'Politics', 'Crypto', 'Indices', 'Stocks', 'Weather'],
+    newWatchlistTicker: '',
+    retentionDays: 90,
+    saveMessage: '',
+
+    async init() {
+      console.log('[Settings] Initializing...');
+      try {
+        const token = getAuthToken();
+        const res = await fetch('/api/preferences', {
+          headers: {
+            'Authorization': 'Bearer ' + token
+          }
+        });
+        const data = await res.json();
+        if (data.success && data.preferences) {
+          this.preferences = { ...this.preferences, ...data.preferences };
+          if (!this.preferences.enabled_strategies || this.preferences.enabled_strategies.length === 0) {
+            this.preferences.enabled_strategies = this.allStrategies.map(s => s.id);
+          }
+        }
+      } catch (e) {
+        console.error('[Settings] Error loading preferences:', e);
+        this.preferences.enabled_strategies = this.allStrategies.map(s => s.id);
+      }
+    },
+
+    isStrategyEnabled(id) {
+      return this.preferences.enabled_strategies.includes(id);
+    },
+
+    toggleStrategy(id) {
+      const idx = this.preferences.enabled_strategies.indexOf(id);
+      if (idx >= 0) {
+        this.preferences.enabled_strategies.splice(idx, 1);
+      } else {
+        this.preferences.enabled_strategies.push(id);
+      }
+    },
+
+    selectAllStrategies() {
+      this.preferences.enabled_strategies = this.allStrategies.map(s => s.id);
+    },
+
+    deselectAllStrategies() {
+      this.preferences.enabled_strategies = [];
+    },
+
+    toggleCategory(cat) {
+      const idx = this.preferences.enabled_categories.indexOf(cat);
+      if (idx >= 0) {
+        this.preferences.enabled_categories.splice(idx, 1);
+      } else {
+        this.preferences.enabled_categories.push(cat);
+      }
+    },
+
+    addToWatchlist() {
+      const ticker = this.newWatchlistTicker.trim().toUpperCase();
+      if (ticker && !this.preferences.watchlist.includes(ticker)) {
+        this.preferences.watchlist.push(ticker);
+        this.newWatchlistTicker = '';
+      }
+    },
+
+    removeFromWatchlist(idx) {
+      this.preferences.watchlist.splice(idx, 1);
+    },
+
+    applyPreset(preset) {
+      if (preset === 'conservative') {
+        this.preferences.min_confidence = 0.85;
+        this.preferences.enabled_strategies = ['vwap-reversion', 'rsi-divergence', 'mean-reversion-bands', 'overreaction-reversion'];
+      } else if (preset === 'moderate') {
+        this.preferences.min_confidence = 0.7;
+        this.preferences.enabled_strategies = this.allStrategies.map(s => s.id);
+      } else if (preset === 'aggressive') {
+        this.preferences.min_confidence = 0.55;
+        this.preferences.enabled_strategies = this.allStrategies.map(s => s.id);
+      }
+    },
+
+    async savePreferences() {
+      try {
+        const token = getAuthToken();
+        const res = await fetch('/api/preferences', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + token
+          },
+          body: JSON.stringify(this.preferences)
+        });
+        const data = await res.json();
+        this.saveMessage = data.success ? 'Preferences saved successfully!' : 'Failed to save preferences';
+        setTimeout(() => this.saveMessage = '', 3000);
+      } catch (e) {
+        this.saveMessage = 'Error saving preferences';
+        setTimeout(() => this.saveMessage = '', 3000);
+      }
+    },
+
+    async setRetention() {
+      try {
+        await fetch('/api/database/retention', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ days: parseInt(this.retentionDays) })
+        });
+        this.saveMessage = `Retention set to ${this.retentionDays} days`;
+        setTimeout(() => this.saveMessage = '', 3000);
+      } catch (e) {
+        this.saveMessage = 'Error setting retention';
+        setTimeout(() => this.saveMessage = '', 3000);
+      }
+    },
+
+    async archiveSignals() {
+      try {
+        const res = await fetch('/api/database/archive-signals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ days: 90 })
+        });
+        const data = await res.json();
+        this.saveMessage = data.success ? `Archived ${data.archived_count} signals` : 'Archive failed';
+        setTimeout(() => this.saveMessage = '', 3000);
+      } catch (e) {
+        this.saveMessage = 'Error archiving signals';
+        setTimeout(() => this.saveMessage = '', 3000);
+      }
+    },
+
+    async resetPaperPortfolio() {
+      if (!confirm('Reset paper portfolio? This will delete all paper trades.')) return;
+      try {
+        await fetch('/api/paper/reset', { method: 'POST' });
+        this.saveMessage = 'Paper portfolio reset';
+        setTimeout(() => this.saveMessage = '', 3000);
+      } catch (e) {
+        this.saveMessage = 'Error resetting portfolio';
+        setTimeout(() => this.saveMessage = '', 3000);
+      }
     }
   }));
 

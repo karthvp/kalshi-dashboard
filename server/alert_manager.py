@@ -1,5 +1,6 @@
 """
 Alert Manager - Processes signals and sends notifications with rate limiting.
+Includes ensemble scoring and paper trade hooks.
 """
 import time
 import threading
@@ -10,6 +11,7 @@ from typing import Dict, List, Optional, Callable
 from .notifications import TelegramNotifier
 from .signal_scorer import calculate_signal_strength, get_signal_grade
 from .database import get_cursor, is_configured as db_configured
+from .ensemble import EnsembleScorer
 from psycopg2.extras import Json
 
 
@@ -32,6 +34,7 @@ class AlertManager:
         self.alerts_sent: List[dict] = []
         self.alerts_skipped = 0
         self.lock = threading.Lock()
+        self.paper_trader = None  # Set externally after init
 
     def _cleanup_old_cooldowns(self):
         """Remove cooldown entries older than TTL to prevent memory leaks."""
@@ -109,6 +112,13 @@ class AlertManager:
 
             # Store in database if configured
             self._store_signal(alert)
+
+            # Paper trade hook
+            if self.paper_trader:
+                try:
+                    self.paper_trader.on_signal(alert, market)
+                except Exception as e:
+                    print(f"[AlertManager] Paper trade error: {e}")
 
             return True
 
@@ -197,8 +207,9 @@ class MarketScanner:
         self.last_scan: Optional[datetime] = None
         self.markets_scanned = 0
         self.signals_found = 0
+        self.ensemble_scorer = EnsembleScorer()
 
-        # Strategies to scan
+        # Strategies to scan (traditional + binary market strategies)
         self.strategies = [
             'vwap-reversion',
             'rsi-divergence',
@@ -208,7 +219,11 @@ class MarketScanner:
             'scalping-spread',
             'breakout-consolidation',
             'pairs-arbitrage',
-            'trend-following-ema'
+            'trend-following-ema',
+            'probability-mispricing',
+            'time-decay',
+            'overreaction-reversion',
+            'spread-liquidity',
         ]
 
     def start(self):
@@ -241,7 +256,7 @@ class MarketScanner:
             time.sleep(self.scan_interval)
 
     def _scan_all_markets(self):
-        """Scan all active markets with all strategies."""
+        """Scan all active markets with all strategies, using ensemble scoring."""
         markets = self.get_markets()
 
         if not markets:
@@ -262,29 +277,44 @@ class MarketScanner:
 
             self.markets_scanned += 1
 
-            # Run each strategy
+            # Collect all strategy results for this market
+            strategy_results = {}
             for strategy_id in self.strategies:
                 try:
                     result = self.generate_signals(strategy_id, ohlcv)
                     signals = result.get('signals', [])
+                    if signals and signals[-1].get('type') in ('BUY', 'SELL'):
+                        strategy_results[strategy_id] = result
 
-                    if not signals:
-                        continue
-
-                    # Check the most recent signal
-                    latest = signals[-1]
-                    if latest.get('type') == 'BUY':
-                        scan_signals += 1
-                        self.signals_found += 1
-                        self.alert_manager.process_signal(
-                            market, strategy_id, latest, ohlcv
-                        )
-
+                        # Still send individual high-confidence signals as supplementary
+                        latest = signals[-1]
+                        confidence = latest.get('confidence', 0)
+                        if confidence > 0.85:
+                            scan_signals += 1
+                            self.signals_found += 1
+                            self.alert_manager.process_signal(
+                                market, strategy_id, latest, ohlcv
+                            )
                 except Exception as e:
                     print(f"[Scanner] Error processing {ticker}/{strategy_id}: {e}")
 
+            # Ensemble consensus for this market
+            if strategy_results:
+                consensus = self.ensemble_scorer.score_market(ticker, strategy_results)
+                if consensus['direction'] in ('BUY', 'SELL') and consensus['consensus_score'] > 0.5:
+                    consensus_signal = {
+                        'type': consensus['direction'],
+                        'price': ohlcv[-1].get('close', 0),
+                        'reason': f"Consensus ({len(consensus['agreeing_strategies'])} strategies agree, score: {consensus['consensus_score']:.2f})"
+                    }
+                    scan_signals += 1
+                    self.signals_found += 1
+                    self.alert_manager.process_signal(
+                        market, 'ensemble-consensus', consensus_signal, ohlcv
+                    )
+
         if scan_signals > 0:
-            print(f"[Scanner] Found {scan_signals} buy signals in scan")
+            print(f"[Scanner] Found {scan_signals} signals in scan")
 
     def get_status(self) -> dict:
         """Get scanner status."""

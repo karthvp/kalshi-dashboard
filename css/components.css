@@ -94,6 +94,29 @@
   gap: var(--space-3);
 }
 
+.nav-user-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--border-color);
+  object-fit: cover;
+}
+
+.nav-user-name {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .nav-user-name {
+    display: none;
+  }
+}
+
 /* Mobile Menu Button */
 .nav-menu-btn {
   display: flex;

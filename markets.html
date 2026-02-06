@@ -63,15 +63,19 @@
       <div class="nav-links">
         <a href="index.html" class="nav-link">Overview</a>
         <a href="explore.html" class="nav-link">Explore</a>
+        <a href="correlations.html" class="nav-link">Correlations</a>
         <a href="strategies.html" class="nav-link">Strategies</a>
-        <a href="markets.html" class="nav-link active">Markets</a>
-        <a href="backtests.html" class="nav-link">Backtests</a>
-        <a href="comparison.html" class="nav-link">Comparison</a>
         <a href="outcomes.html" class="nav-link">Outcomes</a>
         <a href="live.html" class="nav-link">Live</a>
       </div>
 
       <div class="nav-actions">
+        <a href="settings.html" class="btn btn-ghost btn-sm" title="Settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </a>
+        <script>if(getUserPicture()){document.write('<img src="'+getUserPicture()+'" class="nav-user-avatar" referrerpolicy="no-referrer" alt="User">');}if(getUserName()){document.write('<span class="nav-user-name">'+getUserName()+'</span>');}</script>
         <button class="btn btn-ghost btn-sm" onclick="logout()" title="Logout">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
@@ -111,10 +115,8 @@
       <div class="mobile-nav-links">
         <a href="index.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Overview</a>
         <a href="explore.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Explore</a>
+        <a href="correlations.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Correlations</a>
         <a href="strategies.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Strategies</a>
-        <a href="markets.html" class="mobile-nav-link active" @click="$store.app.closeMobileMenu()">Markets</a>
-        <a href="backtests.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Backtests</a>
-        <a href="comparison.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Comparison</a>
         <a href="outcomes.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Outcomes</a>
         <a href="live.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Live</a>
       </div>

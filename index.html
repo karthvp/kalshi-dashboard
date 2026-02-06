@@ -66,15 +66,19 @@
       <div class="nav-links">
         <a href="index.html" class="nav-link active">Overview</a>
         <a href="explore.html" class="nav-link">Explore</a>
+        <a href="correlations.html" class="nav-link">Correlations</a>
         <a href="strategies.html" class="nav-link">Strategies</a>
-        <a href="markets.html" class="nav-link">Markets</a>
-        <a href="backtests.html" class="nav-link">Backtests</a>
-        <a href="comparison.html" class="nav-link">Comparison</a>
         <a href="outcomes.html" class="nav-link">Outcomes</a>
         <a href="live.html" class="nav-link">Live</a>
       </div>
 
       <div class="nav-actions">
+        <a href="settings.html" class="btn btn-ghost btn-sm" title="Settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </a>
+        <script>if(getUserPicture()){document.write('<img src="'+getUserPicture()+'" class="nav-user-avatar" referrerpolicy="no-referrer" alt="User">');}if(getUserName()){document.write('<span class="nav-user-name">'+getUserName()+'</span>');}</script>
         <button class="btn btn-ghost btn-sm" onclick="logout()" title="Logout">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
@@ -114,10 +118,8 @@
       <div class="mobile-nav-links">
         <a href="index.html" class="mobile-nav-link active" @click="$store.app.closeMobileMenu()">Overview</a>
         <a href="explore.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Explore</a>
+        <a href="correlations.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Correlations</a>
         <a href="strategies.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Strategies</a>
-        <a href="markets.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Markets</a>
-        <a href="backtests.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Backtests</a>
-        <a href="comparison.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Comparison</a>
         <a href="outcomes.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Outcomes</a>
         <a href="live.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Live</a>
       </div>
@@ -156,7 +158,7 @@
               <path x-show="kpis.targetPnL >= 0" d="M18 15l-6-6-6 6"/>
               <path x-show="kpis.targetPnL < 0" d="M6 9l6 6 6-6"/>
             </svg>
-            <span>+49.66% total return</span>
+            <span x-text="kpis.totalTrades + ' trades across ' + kpis.activeStrategies + ' strategies'">-</span>
           </div>
         </div>
 
@@ -172,12 +174,12 @@
           <div class="kpi-value font-mono">
             <span x-text="formatPercent(kpis.winRate)">0%</span>
           </div>
-          <div class="kpi-change up">
-            <span>637 wins / 318 losses</span>
+          <div class="kpi-change" :class="kpis.wins > kpis.losses ? 'up' : 'down'">
+            <span x-text="kpis.wins + ' wins / ' + kpis.losses + ' losses'">-</span>
           </div>
         </div>
 
-        <!-- Active Markets -->
+        <!-- Active Strategies -->
         <div class="kpi-card stagger-item">
           <div class="kpi-icon info">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -185,12 +187,12 @@
               <polyline points="12 6 12 12 16 14"/>
             </svg>
           </div>
-          <div class="kpi-label">Active Markets</div>
+          <div class="kpi-label">Active Strategies</div>
           <div class="kpi-value font-mono">
-            <span x-text="kpis.activeMarkets">0</span>
+            <span x-text="kpis.activeStrategies">0</span>
           </div>
           <div class="kpi-change">
-            <span class="live-indicator" style="padding-left: 16px;">Live tracking</span>
+            <span class="live-indicator" style="padding-left: 16px;">Live scanning</span>
           </div>
         </div>
 
@@ -203,8 +205,8 @@
           </div>
           <div class="kpi-label">Best Strategy</div>
           <div class="kpi-value text-lg" x-text="kpis.bestStrategy">-</div>
-          <div class="kpi-change up">
-            <span>66.7% win rate, 49.66% return</span>
+          <div class="kpi-change" :class="kpis.bestStrategyPnL >= 0 ? 'up' : 'down'">
+            <span x-text="kpis.bestStrategyWinRate.toFixed(1) + '% win rate, ' + formatCurrency(kpis.bestStrategyPnL)">-</span>
           </div>
         </div>
       </div>
@@ -218,7 +220,7 @@
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         <template x-for="(strategy, index) in strategies" :key="strategy.id">
-          <a :href="'backtests.html?strategy=' + strategy.id" class="strategy-mini-card stagger-item" :style="{ animationDelay: (index * 30) + 'ms' }">
+          <a href="strategies.html" class="strategy-mini-card stagger-item" :style="{ animationDelay: (index * 30) + 'ms' }">
             <div class="strategy-mini-header" :class="strategy.type">
               <span class="text-sm font-semibold text-white truncate" x-text="strategy.name"></span>
             </div>
@@ -230,58 +232,99 @@
                        x-text="strategy.winRate + '%'"></div>
                 </div>
                 <div>
-                  <div class="text-muted">Return</div>
-                  <div class="font-mono font-bold" :class="strategy.totalReturn >= 0 ? 'text-success' : 'text-danger'"
-                       x-text="(strategy.totalReturn >= 0 ? '+' : '') + strategy.totalReturn + '%'"></div>
+                  <div class="text-muted">P&L</div>
+                  <div class="font-mono font-bold" :class="strategy.totalPnL >= 0 ? 'text-success' : 'text-danger'"
+                       x-text="(strategy.totalPnL >= 0 ? '+$' : '-$') + Math.abs(strategy.totalPnL).toFixed(2)"></div>
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <div class="text-muted">Sharpe</div>
-                  <div class="font-mono" x-text="strategy.sharpeRatio ? strategy.sharpeRatio.toFixed(2) : '0.00'"></div>
+                  <div class="text-muted">Trades</div>
+                  <div class="font-mono" x-text="strategy.totalTrades || 0"></div>
                 </div>
                 <div>
-                  <div class="text-muted">Max DD</div>
-                  <div class="font-mono text-danger" x-text="strategy.maxDrawdown + '%'"></div>
+                  <div class="text-muted">Avg P&L</div>
+                  <div class="font-mono" :class="(strategy.avgPnL || 0) >= 0 ? 'text-success' : 'text-danger'"
+                       x-text="'$' + (strategy.avgPnL || 0).toFixed(2)"></div>
                 </div>
               </div>
             </div>
           </a>
         </template>
       </div>
+      <div x-show="strategies.length === 0" class="text-center text-muted py-8">
+        No strategy performance data yet. The scanner will populate this as it detects signals.
+      </div>
     </section>
 
-    <!-- Recommended Markets -->
+    <!-- Paper Portfolio (Enhancement #2) -->
+    <section class="container mt-8" x-show="paperSummary">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-2xl font-bold">Paper Portfolio</h2>
+        <span class="badge badge-secondary">Virtual Trading</span>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="kpi-card">
+          <div class="kpi-label">Portfolio Value</div>
+          <div class="kpi-value font-mono" x-text="'$' + (paperSummary?.total_value || 10000).toLocaleString('en-US', {minimumFractionDigits: 2})"></div>
+        </div>
+        <div class="kpi-card" :class="(paperSummary?.total_pnl || 0) >= 0 ? 'success' : 'danger'">
+          <div class="kpi-label">Total P&L</div>
+          <div class="kpi-value font-mono" :class="(paperSummary?.total_pnl || 0) >= 0 ? 'text-success' : 'text-danger'"
+               x-text="((paperSummary?.total_pnl || 0) >= 0 ? '+$' : '-$') + Math.abs(paperSummary?.total_pnl || 0).toFixed(2)"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Open Positions</div>
+          <div class="kpi-value font-mono" x-text="paperSummary?.open_positions || 0"></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Closed Trades</div>
+          <div class="kpi-value font-mono" x-text="paperSummary?.closed_trades || 0"></div>
+        </div>
+      </div>
+      <div class="mt-4" x-show="paperSummary?.return_pct">
+        <div class="text-sm text-muted">
+          Return: <span class="font-mono font-bold" :class="(paperSummary?.return_pct || 0) >= 0 ? 'text-success' : 'text-danger'"
+                        x-text="(paperSummary?.return_pct || 0).toFixed(2) + '%'"></span>
+          | Cash: <span class="font-mono" x-text="'$' + (paperSummary?.cash || 0).toFixed(2)"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recent Trades -->
     <section class="container mt-8">
       <div class="flex justify-between items-center mb-6">
-        <h2 class="text-2xl font-bold">Recommended Markets</h2>
-        <a href="markets.html" class="btn btn-ghost btn-sm">View All</a>
+        <h2 class="text-2xl font-bold">Recent Trades</h2>
+        <a href="outcomes.html" class="btn btn-ghost btn-sm">View All</a>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <template x-for="market in recommendations.slice(0, 6)" :key="market.id">
+        <template x-for="trade in recentTrades.slice(0, 6)" :key="trade.ticker + '-' + trade.time">
           <div class="card hover-lift">
             <div class="card-body p-4">
               <div class="flex justify-between items-start mb-3">
                 <div>
-                  <div class="font-medium" x-text="market.title"></div>
-                  <div class="text-sm text-muted" x-text="market.category"></div>
+                  <div class="font-medium" x-text="trade.market_title || trade.ticker"></div>
+                  <div class="text-sm text-muted" x-text="trade.strategy || ''"></div>
                 </div>
                 <span class="badge"
-                      :class="market.signalStrength === 'strong' ? 'badge-success' : 'badge-warning'"
-                      x-text="market.signalStrength"></span>
+                      :class="trade.signal_type === 'BUY' ? 'badge-success' : 'badge-danger'"
+                      x-text="trade.signal_type"></span>
               </div>
               <div class="flex justify-between items-center">
-                <div class="progress-labeled" style="flex: 1; max-width: 150px;">
-                  <div class="progress">
-                    <div class="progress-bar primary" :style="{ width: (market.yesPrice * 100) + '%' }"></div>
-                  </div>
-                  <span class="progress-value font-mono text-sm" x-text="(market.yesPrice * 100).toFixed(0) + '¢'"></span>
+                <div class="text-sm">
+                  <span class="text-muted">Entry: </span>
+                  <span class="font-mono" x-text="'$' + (trade.entry_price || 0).toFixed(2)"></span>
                 </div>
-                <span class="badge badge-info text-xs" x-text="market.recommendedStrategy"></span>
+                <div class="font-mono font-bold"
+                     :class="(trade.pnl || 0) >= 0 ? 'text-success' : 'text-danger'"
+                     x-text="(trade.pnl >= 0 ? '+$' : '-$') + Math.abs(trade.pnl || 0).toFixed(2)"></div>
               </div>
             </div>
           </div>
         </template>
+      </div>
+      <div x-show="recentTrades.length === 0" class="text-center text-muted py-8">
+        No recent trades yet. Trades will appear here as the scanner detects signals.
       </div>
     </section>
 

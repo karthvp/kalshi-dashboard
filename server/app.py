@@ -25,6 +25,9 @@ from flask import Flask, jsonify, send_from_directory, request
 from flask_cors import CORS
 from functools import lru_cache
 import time
+import json
+import base64
+from urllib.request import urlopen
 
 # Try to import flask-limiter (optional - degrades gracefully)
 try:
@@ -39,16 +42,28 @@ from backtester.kalshi_api import KalshiClient, transform_to_ohlcv, transform_ma
 
 # Import new modules for database and alerts
 try:
-    from server.database import init_schema, test_connection, is_configured as db_configured
-    from server.data_collector import DataCollector, get_price_history, get_ohlcv_candles, get_market_stats, get_outcomes_data, get_latest_price, get_latest_prices, get_historical_signals
+    from server.database import init_schema, test_connection, is_configured as db_configured, get_database_size, configure_retention, archive_old_signals
+    from server.data_collector import DataCollector, get_price_history, get_ohlcv_candles, get_market_stats, get_outcomes_data, get_latest_price, get_latest_prices, get_historical_signals, get_strategy_performance, get_dashboard_summary, get_recent_trades, get_cached_settlements, cache_settlement, get_unsettled_tickers
     from server.notifications import TelegramNotifier
     from server.alert_manager import AlertManager, MarketScanner
+    from server.paper_trader import PaperTrader
+    from server.optimizer import StrategyOptimizer
+    from server.correlation import CorrelationAnalyzer
+    from server.ensemble import EnsembleScorer
+    from server.external_data import NewsFeed, SentimentScorer, _sentiment_scorer_instance
+    import server.external_data as external_data_module
 except ImportError:
     # Handle relative imports when running directly
-    from database import init_schema, test_connection, is_configured as db_configured
-    from data_collector import DataCollector, get_price_history, get_ohlcv_candles, get_market_stats, get_outcomes_data, get_latest_price, get_latest_prices, get_historical_signals
+    from database import init_schema, test_connection, is_configured as db_configured, get_database_size, configure_retention, archive_old_signals
+    from data_collector import DataCollector, get_price_history, get_ohlcv_candles, get_market_stats, get_outcomes_data, get_latest_price, get_latest_prices, get_historical_signals, get_strategy_performance, get_dashboard_summary, get_recent_trades, get_cached_settlements, cache_settlement, get_unsettled_tickers
     from notifications import TelegramNotifier
     from alert_manager import AlertManager, MarketScanner
+    from paper_trader import PaperTrader
+    from optimizer import StrategyOptimizer
+    from correlation import CorrelationAnalyzer
+    from ensemble import EnsembleScorer
+    from external_data import NewsFeed, SentimentScorer, _sentiment_scorer_instance
+    import external_data as external_data_module
 
 app = Flask(__name__, static_folder=PROJECT_ROOT)
 CORS(app)
@@ -71,10 +86,10 @@ else:
 # ============================================
 
 def validate_ticker(ticker: str) -> bool:
-    """Validate ticker format - alphanumeric with hyphens/underscores, max 100 chars."""
+    """Validate ticker format - alphanumeric with hyphens/underscores/dots, max 100 chars."""
     if not ticker or len(ticker) > 100:
         return False
-    return ticker.replace('-', '').replace('_', '').isalnum()
+    return ticker.replace('-', '').replace('_', '').replace('.', '').isalnum()
 
 
 def validate_limit(limit: int, max_val: int = 1000, default: int = 50) -> int:
@@ -105,6 +120,128 @@ def rate_limit(limit_string):
     return decorator
 
 # ============================================
+# Google Authentication
+# ============================================
+
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
+
+# Cache Google's public keys (refresh every hour)
+_google_certs_cache = {'keys': None, 'timestamp': 0}
+_CERTS_TTL = 3600
+
+
+def _base64url_decode(s):
+    """Decode base64url-encoded string."""
+    s += '=' * (4 - len(s) % 4)
+    return base64.urlsafe_b64decode(s)
+
+
+def _fetch_google_certs():
+    """Fetch and cache Google's public JWK keys."""
+    now = time.time()
+    if _google_certs_cache['keys'] and (now - _google_certs_cache['timestamp']) < _CERTS_TTL:
+        return _google_certs_cache['keys']
+    try:
+        resp = urlopen('https://www.googleapis.com/oauth2/v3/certs', timeout=5)
+        data = json.loads(resp.read())
+        _google_certs_cache['keys'] = {k['kid']: k for k in data.get('keys', [])}
+        _google_certs_cache['timestamp'] = time.time()
+        return _google_certs_cache['keys']
+    except Exception as e:
+        logger.error(f"[Auth] Failed to fetch Google certs: {e}")
+        return _google_certs_cache['keys'] or {}
+
+
+def _rsa_pubkey_from_jwk(jwk):
+    """Build RSA public key from JWK using cryptography library."""
+    try:
+        from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicNumbers
+        from cryptography.hazmat.backends import default_backend
+        n_bytes = _base64url_decode(jwk['n'])
+        e_bytes = _base64url_decode(jwk['e'])
+        n = int.from_bytes(n_bytes, 'big')
+        e = int.from_bytes(e_bytes, 'big')
+        return RSAPublicNumbers(e, n).public_key(default_backend())
+    except ImportError:
+        return None
+
+
+def verify_google_token(token):
+    """
+    Verify a Google ID token JWT.
+    Returns dict with {email, name, sub, picture} on success, None on failure.
+    """
+    if not GOOGLE_CLIENT_ID or not token:
+        return None
+    try:
+        parts = token.split('.')
+        if len(parts) != 3:
+            return None
+
+        # Decode header to get kid
+        header = json.loads(_base64url_decode(parts[0]))
+        kid = header.get('kid')
+        if not kid:
+            return None
+
+        # Decode payload
+        payload = json.loads(_base64url_decode(parts[1]))
+
+        # Check expiry
+        if payload.get('exp', 0) < time.time():
+            return None
+
+        # Check issuer
+        if payload.get('iss') not in ('accounts.google.com', 'https://accounts.google.com'):
+            return None
+
+        # Check audience
+        if payload.get('aud') != GOOGLE_CLIENT_ID:
+            return None
+
+        # Verify signature using Google's public keys
+        certs = _fetch_google_certs()
+        jwk = certs.get(kid)
+        if not jwk:
+            return None
+
+        pubkey = _rsa_pubkey_from_jwk(jwk)
+        if pubkey:
+            from cryptography.hazmat.primitives import hashes
+            from cryptography.hazmat.primitives.asymmetric import padding
+            message = (parts[0] + '.' + parts[1]).encode('utf-8')
+            signature = _base64url_decode(parts[2])
+            try:
+                pubkey.verify(signature, message, padding.PKCS1v15(), hashes.SHA256())
+            except Exception:
+                return None
+
+        return {
+            'email': payload.get('email', ''),
+            'name': payload.get('name', ''),
+            'sub': payload.get('sub', ''),
+            'picture': payload.get('picture', '')
+        }
+    except Exception as e:
+        logger.error(f"[Auth] Token verification error: {e}")
+        return None
+
+
+def get_auth_user():
+    """
+    Extract authenticated user from Authorization header.
+    Returns user_id (email) or 'default' if no valid token.
+    """
+    auth_header = request.headers.get('Authorization', '')
+    if auth_header.startswith('Bearer '):
+        token = auth_header[7:]
+        user_info = verify_google_token(token)
+        if user_info and user_info.get('email'):
+            return user_info['email']
+    return 'default'
+
+
+# ============================================
 # Initialize Services
 # ============================================
 
@@ -118,6 +255,18 @@ telegram_notifier = TelegramNotifier()
 
 # Alert manager (handles signal processing and notifications)
 alert_manager = AlertManager(telegram_notifier, min_confidence=0.7)
+
+# New service instances
+paper_trader = PaperTrader(position_size=100.0, initial_cash=10000.0)
+strategy_optimizer = StrategyOptimizer()
+correlation_analyzer = CorrelationAnalyzer()
+ensemble_scorer = EnsembleScorer()
+news_feed = NewsFeed(poll_interval=600)
+sentiment_scorer = SentimentScorer(news_feed)
+external_data_module._sentiment_scorer_instance = sentiment_scorer
+
+# Wire paper trader into alert manager
+alert_manager.paper_trader = paper_trader
 
 # These will be initialized after app starts (need get_cached_markets)
 data_collector = None
@@ -553,8 +702,9 @@ def api_get_signals(ticker, strategy_id):
 
 def generate_strategy_signals(strategy_id: str, ohlcv: list) -> dict:
     """
-    Generate trading signals based on strategy.
-    Simplified signal generation for live visualization.
+    Generate trading signals using backtester strategy classes (single source of truth).
+    Traditional strategies delegate to backtester/strategies/ classes.
+    Binary strategies delegate to server/binary_strategies.py.
     """
     import numpy as np
 
@@ -566,334 +716,148 @@ def generate_strategy_signals(strategy_id: str, ohlcv: list) -> dict:
             'metrics': {}
         }
 
-    closes = np.array([c['close'] for c in ohlcv])
     signals = []
     position = None
     entry_price = None
 
-    # Strategy-specific signal generation
-    if strategy_id == 'vwap-reversion':
-        # VWAP Mean Reversion
-        vwap = np.cumsum(closes) / np.arange(1, len(closes) + 1)
-        deviation = (closes - vwap) / vwap
+    # Binary market strategies use dedicated module
+    if strategy_id in ('probability-mispricing', 'time-decay', 'overreaction-reversion', 'spread-liquidity'):
+        try:
+            from server.binary_strategies import BINARY_STRATEGIES
+        except ImportError:
+            from binary_strategies import BINARY_STRATEGIES
 
-        for i in range(20, len(closes)):
-            if deviation[i] < -0.02 and position != 'long':
+        closes = [c['close'] for c in ohlcv]
+        volumes = [c.get('volume', 1000) for c in ohlcv]
+        times = [c.get('date', '') for c in ohlcv]
+
+        if strategy_id in BINARY_STRATEGIES:
+            binary_signals = BINARY_STRATEGIES[strategy_id](closes, times, volumes)
+            for bs in binary_signals:
+                idx = times.index(bs['time']) if bs['time'] in times else len(closes) - 1
                 signals.append({
-                    'index': i,
-                    'time': ohlcv[i]['date'],
-                    'type': 'BUY',
-                    'price': closes[i],
-                    'reason': 'Price below VWAP'
+                    'index': idx, 'time': bs['time'],
+                    'type': bs['type'], 'price': bs['price'],
+                    'reason': bs['reason']
                 })
-                position = 'long'
-                entry_price = closes[i]
-            elif deviation[i] > 0.02 and position == 'long':
-                signals.append({
-                    'index': i,
-                    'time': ohlcv[i]['date'],
-                    'type': 'SELL',
-                    'price': closes[i],
-                    'reason': 'Price above VWAP'
-                })
-                position = None
-
-    elif strategy_id == 'rsi-divergence':
-        # RSI Strategy
-        def calculate_rsi(prices, period=14):
-            deltas = np.diff(prices)
-            gains = np.where(deltas > 0, deltas, 0)
-            losses = np.where(deltas < 0, -deltas, 0)
-            avg_gain = np.convolve(gains, np.ones(period)/period, mode='valid')
-            avg_loss = np.convolve(losses, np.ones(period)/period, mode='valid')
-            rs = np.divide(avg_gain, avg_loss, where=avg_loss!=0)
-            return 100 - (100 / (1 + rs))
-
-        if len(closes) > 15:
-            rsi = calculate_rsi(closes)
-            offset = len(closes) - len(rsi)
-
-            for i in range(len(rsi)):
-                idx = i + offset
-                if rsi[i] < 30 and position != 'long':
-                    signals.append({
-                        'index': idx,
-                        'time': ohlcv[idx]['date'],
-                        'type': 'BUY',
-                        'price': closes[idx],
-                        'reason': f'RSI oversold ({rsi[i]:.1f})'
-                    })
+                if bs['type'] == 'BUY':
                     position = 'long'
-                    entry_price = closes[idx]
-                elif rsi[i] > 70 and position == 'long':
-                    signals.append({
-                        'index': idx,
-                        'time': ohlcv[idx]['date'],
-                        'type': 'SELL',
-                        'price': closes[idx],
-                        'reason': f'RSI overbought ({rsi[i]:.1f})'
-                    })
+                    entry_price = bs['price']
+                elif bs['type'] == 'SELL':
                     position = None
-
-    elif strategy_id == 'mean-reversion-bands':
-        # Bollinger Bands
-        period = 20
-        if len(closes) > period:
-            sma = np.convolve(closes, np.ones(period)/period, mode='valid')
-            std = np.array([np.std(closes[i:i+period]) for i in range(len(closes)-period+1)])
-            upper = sma + 2 * std
-            lower = sma - 2 * std
-            offset = len(closes) - len(sma)
-
-            for i in range(len(sma)):
-                idx = i + offset
-                if closes[idx] < lower[i] and position != 'long':
-                    signals.append({
-                        'index': idx,
-                        'time': ohlcv[idx]['date'],
-                        'type': 'BUY',
-                        'price': closes[idx],
-                        'reason': 'Price below lower band'
-                    })
-                    position = 'long'
-                    entry_price = closes[idx]
-                elif closes[idx] > upper[i] and position == 'long':
-                    signals.append({
-                        'index': idx,
-                        'time': ohlcv[idx]['date'],
-                        'type': 'SELL',
-                        'price': closes[idx],
-                        'reason': 'Price above upper band'
-                    })
-                    position = None
-
-    elif strategy_id in ['momentum-breakout', 'news-momentum']:
-        # Momentum/Breakout
-        lookback = 10
-        for i in range(lookback, len(closes)):
-            high = np.max(closes[i-lookback:i])
-            low = np.min(closes[i-lookback:i])
-
-            if closes[i] > high and position != 'long':
-                signals.append({
-                    'index': i,
-                    'time': ohlcv[i]['date'],
-                    'type': 'BUY',
-                    'price': closes[i],
-                    'reason': 'Breakout above resistance'
-                })
-                position = 'long'
-                entry_price = closes[i]
-            elif closes[i] < low and position == 'long':
-                signals.append({
-                    'index': i,
-                    'time': ohlcv[i]['date'],
-                    'type': 'SELL',
-                    'price': closes[i],
-                    'reason': 'Breakdown below support'
-                })
-                position = None
-
-    elif strategy_id == 'trend-following-ema':
-        # EMA Crossover
-        def ema(prices, period):
-            alpha = 2 / (period + 1)
-            result = [prices[0]]
-            for price in prices[1:]:
-                result.append(alpha * price + (1 - alpha) * result[-1])
-            return np.array(result)
-
-        ema12 = ema(closes, 12)
-        ema26 = ema(closes, 26)
-
-        for i in range(27, len(closes)):
-            if ema12[i] > ema26[i] and ema12[i-1] <= ema26[i-1] and position != 'long':
-                signals.append({
-                    'index': i,
-                    'time': ohlcv[i]['date'],
-                    'type': 'BUY',
-                    'price': closes[i],
-                    'reason': 'Golden cross (EMA12 > EMA26)'
-                })
-                position = 'long'
-                entry_price = closes[i]
-            elif ema12[i] < ema26[i] and ema12[i-1] >= ema26[i-1] and position == 'long':
-                signals.append({
-                    'index': i,
-                    'time': ohlcv[i]['date'],
-                    'type': 'SELL',
-                    'price': closes[i],
-                    'reason': 'Death cross (EMA12 < EMA26)'
-                })
-                position = None
-
-    elif strategy_id == 'volume-spike':
-        # Volume Spike Reversal - enters counter-trend when volume spikes 3x average
-        volumes = np.array([c.get('volume', 1000) for c in ohlcv])
-        for i in range(20, len(closes)):
-            avg_vol = np.mean(volumes[i-20:i])
-            vol_spike = volumes[i] > avg_vol * 3.0
-            price_at_low = closes[i] < np.percentile(closes[i-20:i], 15)
-            price_at_high = closes[i] > np.percentile(closes[i-20:i], 85)
-
-            if vol_spike and price_at_low and position != 'long':
-                signals.append({
-                    'index': i,
-                    'time': ohlcv[i]['date'],
-                    'type': 'BUY',
-                    'price': closes[i],
-                    'reason': 'Volume spike at price low'
-                })
-                position = 'long'
-                entry_price = closes[i]
-            elif vol_spike and price_at_high and position == 'long':
-                signals.append({
-                    'index': i,
-                    'time': ohlcv[i]['date'],
-                    'type': 'SELL',
-                    'price': closes[i],
-                    'reason': 'Volume spike at price high'
-                })
-                position = None
-
-    elif strategy_id == 'scalping-spread':
-        # Scalping with RSI - uses RSI for quick scalp entries
-        def calculate_rsi(prices, period=14):
-            deltas = np.diff(prices)
-            gains = np.where(deltas > 0, deltas, 0)
-            losses = np.where(deltas < 0, -deltas, 0)
-            avg_gain = np.convolve(gains, np.ones(period)/period, mode='valid')
-            avg_loss = np.convolve(losses, np.ones(period)/period, mode='valid')
-            rs = np.divide(avg_gain, avg_loss, where=avg_loss!=0)
-            return 100 - (100 / (1 + rs))
-
-        if len(closes) > 15:
-            rsi = calculate_rsi(closes)
-            offset = len(closes) - len(rsi)
-
-            for i in range(len(rsi)):
-                idx = i + offset
-                if rsi[i] < 25 and position != 'long':
-                    signals.append({
-                        'index': idx,
-                        'time': ohlcv[idx]['date'],
-                        'type': 'BUY',
-                        'price': closes[idx],
-                        'reason': f'RSI scalp entry ({rsi[i]:.1f})'
-                    })
-                    position = 'long'
-                    entry_price = closes[idx]
-                elif rsi[i] > 75 and position == 'long':
-                    signals.append({
-                        'index': idx,
-                        'time': ohlcv[idx]['date'],
-                        'type': 'SELL',
-                        'price': closes[idx],
-                        'reason': f'RSI scalp exit ({rsi[i]:.1f})'
-                    })
-                    position = None
-
-    elif strategy_id == 'breakout-consolidation':
-        # Breakout Consolidation - identifies consolidation (tight range) and trades breakout
-        for i in range(10, len(closes)):
-            recent_high = np.max(closes[i-10:i])
-            recent_low = np.min(closes[i-10:i])
-            recent_range = recent_high - recent_low
-            is_consolidating = recent_range / closes[i] < 0.05  # <5% range = consolidation
-            breakout_up = closes[i] > recent_high * 1.02
-            breakdown = closes[i] < recent_low * 0.98
-
-            if is_consolidating and breakout_up and position != 'long':
-                signals.append({
-                    'index': i,
-                    'time': ohlcv[i]['date'],
-                    'type': 'BUY',
-                    'price': closes[i],
-                    'reason': 'Breakout from consolidation'
-                })
-                position = 'long'
-                entry_price = closes[i]
-            elif breakdown and position == 'long':
-                signals.append({
-                    'index': i,
-                    'time': ohlcv[i]['date'],
-                    'type': 'SELL',
-                    'price': closes[i],
-                    'reason': 'Breakdown from range'
-                })
-                position = None
-
-    elif strategy_id == 'pairs-arbitrage':
-        # Pairs Arbitrage - single-market adaptation: trade deviation from rolling mean
-        for i in range(20, len(closes)):
-            mean_20 = np.mean(closes[i-20:i])
-            std_20 = np.std(closes[i-20:i])
-            z_score = (closes[i] - mean_20) / std_20 if std_20 > 0 else 0
-
-            if z_score < -2.0 and position != 'long':
-                signals.append({
-                    'index': i,
-                    'time': ohlcv[i]['date'],
-                    'type': 'BUY',
-                    'price': closes[i],
-                    'reason': f'Z-score oversold ({z_score:.1f})'
-                })
-                position = 'long'
-                entry_price = closes[i]
-            elif z_score > 2.0 and position == 'long':
-                signals.append({
-                    'index': i,
-                    'time': ohlcv[i]['date'],
-                    'type': 'SELL',
-                    'price': closes[i],
-                    'reason': f'Z-score overbought ({z_score:.1f})'
-                })
-                position = None
 
     else:
-        # Default: Simple moving average crossover
-        if len(closes) > 20:
-            sma5 = np.convolve(closes, np.ones(5)/5, mode='valid')
-            sma20 = np.convolve(closes, np.ones(20)/20, mode='valid')
-            min_len = min(len(sma5), len(sma20))
-            offset = len(closes) - min_len
+        # Traditional strategies — delegate to backtester strategy classes
+        try:
+            from backtester.strategies import STRATEGY_MAP, Signal, Trade
+            has_backtester = True
+        except ImportError:
+            STRATEGY_MAP = {}
+            Signal = None
+            Trade = None
+            has_backtester = False
 
-            for i in range(1, min_len):
-                idx = i + offset
-                if sma5[i] > sma20[i] and sma5[i-1] <= sma20[i-1] and position != 'long':
+        strategy_cls = STRATEGY_MAP.get(strategy_id)
+
+        if strategy_cls and has_backtester:
+            # Try to use optimized params if available
+            opt_params = None
+            try:
+                opt = strategy_optimizer.get_optimized_params(strategy_id)
+                if opt:
+                    opt_params = opt.get('params')
+            except Exception:
+                pass
+            strategy = strategy_cls(params=opt_params) if opt_params else strategy_cls()
+            active_trade = None
+
+            for i in range(len(ohlcv)):
+                candle = ohlcv[i]
+                history = ohlcv[:i]
+
+                if len(history) < 20:
+                    continue
+
+                # Check exit first if we have a position
+                if active_trade and position == 'long':
+                    should_exit, exit_reason = strategy.get_exit_signal(
+                        candle, active_trade, history
+                    )
+                    if should_exit:
+                        signals.append({
+                            'index': i, 'time': candle['date'],
+                            'type': 'SELL', 'price': float(candle['close']),
+                            'reason': exit_reason or f'{strategy.name} exit'
+                        })
+                        position = None
+                        active_trade = None
+                        continue
+
+                # Generate entry/exit signal
+                signal = strategy.generate_signal(candle, history)
+
+                if signal == Signal.BUY and position != 'long':
                     signals.append({
-                        'index': idx,
-                        'time': ohlcv[idx]['date'],
-                        'type': 'BUY',
-                        'price': closes[idx],
-                        'reason': 'SMA crossover'
+                        'index': i, 'time': candle['date'],
+                        'type': 'BUY', 'price': float(candle['close']),
+                        'reason': f'{strategy.name} entry'
                     })
                     position = 'long'
-                    entry_price = closes[idx]
-                elif sma5[i] < sma20[i] and sma5[i-1] >= sma20[i-1] and position == 'long':
+                    entry_price = float(candle['close'])
+                    active_trade = Trade(
+                        entry_time=candle['date'],
+                        entry_price=candle['close'],
+                        direction='long', quantity=1
+                    )
+
+                elif signal == Signal.SELL and position == 'long':
                     signals.append({
-                        'index': idx,
-                        'time': ohlcv[idx]['date'],
-                        'type': 'SELL',
-                        'price': closes[idx],
-                        'reason': 'SMA crossover'
+                        'index': i, 'time': candle['date'],
+                        'type': 'SELL', 'price': float(candle['close']),
+                        'reason': f'{strategy.name} exit'
                     })
                     position = None
+                    active_trade = None
+
+        else:
+            # Fallback for unknown strategies: SMA crossover
+            closes = np.array([c['close'] for c in ohlcv])
+            if len(closes) > 20:
+                sma5 = np.convolve(closes, np.ones(5)/5, mode='valid')
+                sma20 = np.convolve(closes, np.ones(20)/20, mode='valid')
+                min_len = min(len(sma5), len(sma20))
+                offset = len(closes) - min_len
+
+                for i in range(1, min_len):
+                    idx = i + offset
+                    if sma5[i] > sma20[i] and sma5[i-1] <= sma20[i-1] and position != 'long':
+                        signals.append({
+                            'index': idx, 'time': ohlcv[idx]['date'],
+                            'type': 'BUY', 'price': float(closes[idx]),
+                            'reason': 'SMA crossover'
+                        })
+                        position = 'long'
+                        entry_price = float(closes[idx])
+                    elif sma5[i] < sma20[i] and sma5[i-1] >= sma20[i-1] and position == 'long':
+                        signals.append({
+                            'index': idx, 'time': ohlcv[idx]['date'],
+                            'type': 'SELL', 'price': float(closes[idx]),
+                            'reason': 'SMA crossover'
+                        })
+                        position = None
 
     # Determine current signal
     current_signal = 'HOLD'
     if signals:
         last_signal = signals[-1]
-        if last_signal['type'] == 'BUY':
-            current_signal = 'LONG'
-        elif last_signal['type'] == 'SELL':
-            current_signal = 'FLAT'
+        current_signal = 'LONG' if last_signal['type'] == 'BUY' else 'FLAT'
 
     # Calculate metrics
-    current_price = closes[-1] if len(closes) > 0 else 0
+    closes_arr = np.array([c['close'] for c in ohlcv])
+    current_price = float(closes_arr[-1]) if len(closes_arr) > 0 else 0
     unrealized_pnl = 0
     if position == 'long' and entry_price:
-        unrealized_pnl = (current_price - entry_price) * 100  # Per $100 position
+        unrealized_pnl = (current_price - entry_price) * 100
 
     metrics = {
         'totalSignals': len(signals),
@@ -998,9 +962,9 @@ def api_stop_scanner():
 def enrich_outcomes_with_settlement(outcomes):
     """
     For each outcome, determine settlement price using priority cascade:
-    1. TimescaleDB price_history (fast batch lookup) for latest prices
-    2. Kalshi API result field for definitively settled markets (yes/no)
-    3. Mark status based on available data
+    1. Kalshi API result field for definitively settled markets (yes=$1, no=$0)
+    2. TimescaleDB price_history for latest price (unrealized P&L)
+    3. Mark status: settled (definitive), active (unrealized), or expired
     """
     if not outcomes:
         return outcomes
@@ -1008,19 +972,32 @@ def enrich_outcomes_with_settlement(outcomes):
     # Collect unique tickers
     tickers = list(set(o['ticker'] for o in outcomes if o.get('ticker')))
 
-    # Step 1: Batch fetch latest prices from TimescaleDB (single query)
+    # Step 1: Batch fetch latest prices from TimescaleDB (single query, fast)
     latest_prices = get_latest_prices(tickers)
 
-    # Step 2: Try Kalshi API only for tickers we want definitive settlement
-    settlement_cache = {}
+    # Step 2: Check cached settlements from DB first (no API calls needed)
+    cached_settlements = get_cached_settlements()
+
+    # Step 3: Try Kalshi API only for tickers without cached settlement
+    settlement_data = {}
     client = get_api()
 
     for ticker in tickers:
         settlement = None
         status = 'active'
+        pnl_type = 'unrealized'
 
-        # Try Kalshi API for definitive result (skip demo tickers)
-        if not ticker.startswith('DEMO-') and client:
+        # Check cached settlement first (fast, no API call)
+        if ticker in cached_settlements:
+            cached = cached_settlements[ticker]
+            if cached['result'] == 'yes':
+                settlement = 1.00
+            elif cached['result'] == 'no':
+                settlement = 0.00
+            status = 'settled'
+            pnl_type = 'realized'
+        elif not ticker.startswith('DEMO-') and client:
+            # Try Kalshi API for definitive result
             try:
                 market_data = client.get_market(ticker)
                 market = market_data.get('market', {})
@@ -1029,29 +1006,44 @@ def enrich_outcomes_with_settlement(outcomes):
                 if result == 'yes':
                     settlement = 1.00
                     status = 'settled'
+                    pnl_type = 'realized'
+                    # Cache for future lookups
+                    cache_settlement(ticker, 'yes')
                 elif result == 'no':
                     settlement = 0.00
                     status = 'settled'
+                    pnl_type = 'realized'
+                    cache_settlement(ticker, 'no')
                 elif market.get('status') == 'closed':
                     status = 'expired'
+                    if ticker in latest_prices:
+                        settlement = latest_prices[ticker]
+                        pnl_type = 'unrealized'
             except Exception as e:
                 logger.debug(f"[Outcomes] Could not fetch market {ticker}: {e}")
 
-        # Use TimescaleDB price as settlement if no definitive result
+        # Use TimescaleDB price for active/unresolved markets
         if settlement is None and ticker in latest_prices:
             settlement = latest_prices[ticker]
+            pnl_type = 'unrealized'
 
-        settlement_cache[ticker] = {'settlement': settlement, 'status': status}
+        settlement_data[ticker] = {
+            'settlement': settlement,
+            'status': status,
+            'pnl_type': pnl_type
+        }
 
-    # Step 3: Enrich each outcome with settlement and P&L
+    # Step 4: Enrich each outcome with settlement and P&L
     for outcome in outcomes:
         ticker = outcome.get('ticker')
-        cache_entry = settlement_cache.get(ticker, {})
+        cache_entry = settlement_data.get(ticker, {})
         settlement = cache_entry.get('settlement')
         status = cache_entry.get('status', 'unknown')
+        pnl_type = cache_entry.get('pnl_type', 'unrealized')
 
         outcome['settlement_price'] = settlement
         outcome['status'] = status
+        outcome['pnl_type'] = pnl_type  # 'realized' or 'unrealized'
 
         # Calculate P&L: (settlement - entry) * $100 for BUY, inverse for SELL
         alert_price = outcome.get('price')
@@ -1069,16 +1061,22 @@ def enrich_outcomes_with_settlement(outcomes):
 
 
 def calculate_outcomes_summary(outcomes):
-    """Calculate aggregate stats for outcomes."""
+    """Calculate aggregate stats for outcomes, separating realized and unrealized P&L."""
     valid = [o for o in outcomes if o.get('pnl') is not None]
+    realized = [o for o in valid if o.get('pnl_type') == 'realized']
+    unrealized = [o for o in valid if o.get('pnl_type') != 'realized']
 
     if not valid:
         return {
             'total_pnl': 0,
+            'realized_pnl': 0,
+            'unrealized_pnl': 0,
             'win_rate': 0,
             'total_alerts': len(outcomes),
             'wins': 0,
             'losses': 0,
+            'settled_count': 0,
+            'active_count': 0,
             'best_trade': None,
             'worst_trade': None
         }
@@ -1086,6 +1084,8 @@ def calculate_outcomes_summary(outcomes):
     wins = [o for o in valid if o['pnl'] > 0]
     losses = [o for o in valid if o['pnl'] <= 0]
     total_pnl = sum(o['pnl'] for o in valid)
+    realized_pnl = sum(o['pnl'] for o in realized)
+    unrealized_pnl = sum(o['pnl'] for o in unrealized)
     win_rate = (len(wins) / len(valid) * 100) if valid else 0
 
     best = max(valid, key=lambda o: o['pnl'])
@@ -1093,10 +1093,14 @@ def calculate_outcomes_summary(outcomes):
 
     return {
         'total_pnl': round(total_pnl, 2),
+        'realized_pnl': round(realized_pnl, 2),
+        'unrealized_pnl': round(unrealized_pnl, 2),
         'win_rate': round(win_rate, 1),
         'total_alerts': len(outcomes),
         'wins': len(wins),
         'losses': len(losses),
+        'settled_count': len(realized),
+        'active_count': len(unrealized),
         'best_trade': {
             'pnl': best['pnl'],
             'ticker': best.get('ticker'),
@@ -1147,6 +1151,82 @@ def api_get_outcomes():
         }), 500
 
 
+# ============================================
+# Real Performance API Routes
+# ============================================
+
+@app.route('/api/strategies/performance')
+@rate_limit("30 per minute")
+def api_strategies_performance():
+    """Get real strategy performance computed from TimescaleDB data."""
+    if not db_configured():
+        return jsonify({
+            'success': True,
+            'strategies': [],
+            'message': 'Database not configured'
+        })
+
+    try:
+        strategies = get_strategy_performance()
+        return jsonify({
+            'success': True,
+            'strategies': strategies,
+            'count': len(strategies)
+        })
+    except Exception as e:
+        logger.exception("Error fetching strategy performance")
+        return jsonify({'success': False, 'error': 'Failed to fetch strategy performance'}), 500
+
+
+@app.route('/api/dashboard/summary')
+@rate_limit("30 per minute")
+def api_dashboard_summary():
+    """Get real dashboard summary metrics from DB data."""
+    if not db_configured():
+        return jsonify({
+            'success': True,
+            'summary': {
+                'totalPnL': 0, 'winRate': 0, 'totalTrades': 0,
+                'bestStrategy': '-', 'activeStrategies': 0
+            },
+            'message': 'Database not configured'
+        })
+
+    try:
+        summary = get_dashboard_summary()
+        return jsonify({
+            'success': True,
+            'summary': summary
+        })
+    except Exception as e:
+        logger.exception("Error fetching dashboard summary")
+        return jsonify({'success': False, 'error': 'Failed to fetch dashboard summary'}), 500
+
+
+@app.route('/api/trades/recent')
+@rate_limit("30 per minute")
+def api_recent_trades():
+    """Get recent trades with real P&L data."""
+    if not db_configured():
+        return jsonify({
+            'success': True,
+            'trades': [],
+            'message': 'Database not configured'
+        })
+
+    try:
+        limit = validate_limit(request.args.get('limit', 20, type=int), max_val=100, default=20)
+        trades = get_recent_trades(limit)
+        return jsonify({
+            'success': True,
+            'trades': trades,
+            'count': len(trades)
+        })
+    except Exception as e:
+        logger.exception("Error fetching recent trades")
+        return jsonify({'success': False, 'error': 'Failed to fetch recent trades'}), 500
+
+
 @app.route('/api/database/stats')
 @rate_limit("30 per minute")
 def api_database_stats():
@@ -1159,9 +1239,11 @@ def api_database_stats():
 
     try:
         stats = get_market_stats()
+        table_sizes = get_database_size()
         return jsonify({
             'success': True,
-            'stats': stats
+            'stats': stats,
+            'tables': table_sizes
         })
     except Exception as e:
         logger.exception("Error fetching database stats")
@@ -1278,6 +1360,7 @@ def _start_services():
 
     # Initialize data collector
     data_collector = DataCollector(get_cached_markets, collection_interval=300)
+    data_collector.paper_trader = paper_trader
 
     # Initialize market scanner
     market_scanner = MarketScanner(
@@ -1297,7 +1380,512 @@ def _start_services():
         market_scanner.start()
         logger.info("[Server] Market scanner started (Telegram configured)")
 
+    # Start news feed polling
+    news_feed.start()
+    logger.info("[Server] News feed polling started")
+
     services_started = True
+
+
+# ============================================
+# Ensemble / Consensus API Routes (Enhancement #1)
+# ============================================
+
+@app.route('/api/signals/consensus/<ticker>')
+@rate_limit("30 per minute")
+def api_consensus_signals(ticker):
+    """Get ensemble consensus analysis for a market."""
+    if not validate_ticker(ticker):
+        return jsonify({'success': False, 'error': 'Invalid ticker format'}), 400
+
+    try:
+        ohlcv = _get_market_ohlcv(ticker)
+        if not ohlcv or len(ohlcv) < 20:
+            return jsonify({'success': True, 'consensus': {'direction': 'HOLD', 'consensus_score': 0}})
+
+        # Run all strategies
+        all_strategies = [
+            'vwap-reversion', 'rsi-divergence', 'momentum-breakout', 'volume-spike',
+            'mean-reversion-bands', 'trend-following-ema', 'probability-mispricing',
+            'time-decay', 'overreaction-reversion', 'spread-liquidity'
+        ]
+        strategy_results = {}
+        for sid in all_strategies:
+            try:
+                result = generate_strategy_signals(sid, ohlcv)
+                if result.get('signals'):
+                    strategy_results[sid] = result
+            except Exception:
+                continue
+
+        consensus = ensemble_scorer.score_market(ticker, strategy_results)
+        return jsonify({'success': True, 'consensus': consensus})
+    except Exception as e:
+        logger.exception(f"Error generating consensus for {ticker}")
+        return jsonify({'success': False, 'error': 'Failed to generate consensus'}), 500
+
+
+# ============================================
+# Paper Trading API Routes (Enhancement #2)
+# ============================================
+
+@app.route('/api/paper/positions')
+@rate_limit("30 per minute")
+def api_paper_positions():
+    """Get open paper trading positions."""
+    positions = paper_trader.get_open_positions()
+    return jsonify({'success': True, 'positions': positions, 'count': len(positions)})
+
+
+@app.route('/api/paper/trades')
+@rate_limit("30 per minute")
+def api_paper_trades():
+    """Get closed paper trades."""
+    limit = validate_limit(request.args.get('limit', 50, type=int), max_val=200)
+    trades = paper_trader.get_closed_trades(limit)
+    # Serialize datetime objects
+    for t in trades:
+        for key in ('entry_time', 'exit_time'):
+            if t.get(key) and hasattr(t[key], 'isoformat'):
+                t[key] = t[key].isoformat()
+        for key in ('entry_price', 'exit_price', 'quantity', 'pnl'):
+            if t.get(key) is not None:
+                t[key] = float(t[key])
+    return jsonify({'success': True, 'trades': trades, 'count': len(trades)})
+
+
+@app.route('/api/paper/summary')
+@rate_limit("30 per minute")
+def api_paper_summary():
+    """Get paper portfolio summary."""
+    summary = paper_trader.get_portfolio_summary()
+    return jsonify({'success': True, 'summary': summary})
+
+
+@app.route('/api/paper/reset', methods=['POST'])
+@rate_limit("5 per minute")
+def api_paper_reset():
+    """Reset paper portfolio."""
+    success = paper_trader.reset()
+    return jsonify({'success': success})
+
+
+# ============================================
+# Strategy Optimization API Routes (Enhancement #3)
+# ============================================
+
+@app.route('/api/strategies/<strategy_id>/optimized-params')
+@rate_limit("30 per minute")
+def api_get_optimized_params(strategy_id):
+    """Get latest optimized parameters for a strategy."""
+    if not validate_strategy_id(strategy_id):
+        return jsonify({'success': False, 'error': 'Invalid strategy ID'}), 400
+    result = strategy_optimizer.get_optimized_params(strategy_id)
+    return jsonify({'success': True, 'optimized': result})
+
+
+@app.route('/api/strategies/<strategy_id>/optimize', methods=['POST'])
+@rate_limit("5 per minute")
+def api_optimize_strategy(strategy_id):
+    """Run parameter optimization for a strategy."""
+    if not validate_strategy_id(strategy_id):
+        return jsonify({'success': False, 'error': 'Invalid strategy ID'}), 400
+
+    # Get market data
+    ticker = request.json.get('ticker') if request.is_json else None
+    if ticker:
+        ohlcv = _get_market_ohlcv(ticker)
+    else:
+        # Use first available market with enough data
+        markets = get_cached_markets()
+        ohlcv = []
+        for m in markets[:10]:
+            t = m.get('ticker') or m.get('id')
+            ohlcv = _get_market_ohlcv(t)
+            if ohlcv and len(ohlcv) >= 30:
+                break
+
+    if not ohlcv or len(ohlcv) < 30:
+        return jsonify({'success': False, 'error': 'Insufficient market data for optimization'}), 400
+
+    result = strategy_optimizer.optimize(strategy_id, ohlcv)
+    return jsonify({'success': True, 'optimization': result})
+
+
+# ============================================
+# Correlation API Routes (Enhancement #4)
+# ============================================
+
+@app.route('/api/correlations')
+@rate_limit("10 per minute")
+def api_correlations():
+    """Get pairwise correlation matrix and clusters."""
+    hours = validate_limit(request.args.get('hours', 168, type=int), max_val=720, default=168)
+    data = correlation_analyzer.compute_correlations(hours)
+    clusters = correlation_analyzer.get_clusters()
+    return jsonify({'success': True, 'correlations': data, 'clusters': clusters})
+
+
+@app.route('/api/correlations/divergences')
+@rate_limit("10 per minute")
+def api_correlation_divergences():
+    """Get current divergence opportunities."""
+    threshold = float(request.args.get('threshold', 0.7))
+    divergences = correlation_analyzer.find_divergences(threshold)
+    return jsonify({'success': True, 'divergences': divergences})
+
+
+# ============================================
+# Database Management API Routes (Enhancement #5)
+# ============================================
+
+@app.route('/api/database/retention', methods=['POST'])
+@rate_limit("5 per minute")
+def api_set_retention():
+    """Configure data retention policy."""
+    if not db_configured():
+        return jsonify({'success': False, 'error': 'Database not configured'}), 400
+    days = request.json.get('days', 90) if request.is_json else 90
+    days = max(7, min(365, int(days)))
+    success = configure_retention(days)
+    return jsonify({'success': success, 'retention_days': days})
+
+
+@app.route('/api/database/archive-signals', methods=['POST'])
+@rate_limit("5 per minute")
+def api_archive_signals():
+    """Archive old signals."""
+    if not db_configured():
+        return jsonify({'success': False, 'error': 'Database not configured'}), 400
+    days = request.json.get('days', 90) if request.is_json else 90
+    days = max(7, int(days))
+    archived = archive_old_signals(days)
+    return jsonify({'success': True, 'archived_count': archived})
+
+
+# ============================================
+# News & Sentiment API Routes (Enhancement #6)
+# ============================================
+
+@app.route('/api/news')
+@rate_limit("30 per minute")
+def api_get_news():
+    """Get recent news headlines."""
+    category = request.args.get('category', 'all')
+    limit = validate_limit(request.args.get('limit', 20, type=int), max_val=50, default=20)
+    headlines = news_feed.get_recent_news(category=category, limit=limit)
+    return jsonify({'success': True, 'headlines': headlines, 'count': len(headlines),
+                    'feed_status': news_feed.get_status()})
+
+
+# ============================================
+# Backtest API Routes (Enhancement #7)
+# ============================================
+
+@app.route('/api/backtests/run', methods=['POST'])
+@rate_limit("5 per minute")
+def api_run_backtest():
+    """Run a backtest for a strategy on market data."""
+    if not request.is_json:
+        return jsonify({'success': False, 'error': 'JSON body required'}), 400
+
+    strategy_id = request.json.get('strategy_id')
+    market_id = request.json.get('market_id')
+
+    if not strategy_id:
+        return jsonify({'success': False, 'error': 'strategy_id required'}), 400
+
+    # Get OHLCV data
+    if market_id:
+        ohlcv = _get_market_ohlcv(market_id)
+    else:
+        markets = get_cached_markets()
+        ohlcv = []
+        for m in markets[:10]:
+            t = m.get('ticker') or m.get('id')
+            ohlcv = _get_market_ohlcv(t)
+            if ohlcv and len(ohlcv) >= 30:
+                market_id = t
+                break
+
+    if not ohlcv or len(ohlcv) < 20:
+        return jsonify({'success': False, 'error': 'Insufficient market data'}), 400
+
+    try:
+        from backtester.strategies import STRATEGY_MAP
+        from backtester.backtest_engine import BacktestEngine, BacktestConfig
+
+        strategy_cls = STRATEGY_MAP.get(strategy_id)
+        if not strategy_cls:
+            return jsonify({'success': False, 'error': f'Strategy {strategy_id} not found'}), 404
+
+        config = BacktestConfig(initial_capital=10000, position_size_pct=0.1)
+        engine = BacktestEngine(config)
+        strategy = strategy_cls()
+        result = engine.run(strategy, ohlcv, market_id or strategy_id)
+
+        # Store in DB
+        from psycopg2.extras import Json as PgJson
+        from server.database import get_cursor as db_get_cursor
+        try:
+            with db_get_cursor() as cur:
+                if cur:
+                    equity_data = [{'time': p[0], 'value': p[1]} for p in result.equity_curve] if hasattr(result, 'equity_curve') else []
+                    trades_data = []
+                    if hasattr(result, 'trades'):
+                        for t in result.trades:
+                            trades_data.append({
+                                'entry_time': str(t.entry_time) if hasattr(t, 'entry_time') else '',
+                                'exit_time': str(t.exit_time) if hasattr(t, 'exit_time') else '',
+                                'entry_price': float(t.entry_price) if hasattr(t, 'entry_price') else 0,
+                                'exit_price': float(t.exit_price) if hasattr(t, 'exit_price') else 0,
+                                'pnl': float(t.pnl) if hasattr(t, 'pnl') else 0,
+                                'direction': t.direction if hasattr(t, 'direction') else 'long',
+                            })
+                    cur.execute("""
+                        INSERT INTO backtest_results
+                        (strategy_id, market_id, config, total_trades, win_rate, total_return,
+                         sharpe_ratio, profit_factor, max_drawdown, equity_curve, trades)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        RETURNING id
+                    """, (
+                        strategy_id, market_id, PgJson({'initial_capital': 10000}),
+                        result.total_trades,
+                        result.win_rate,
+                        result.total_return_pct,
+                        result.sharpe_ratio,
+                        result.profit_factor,
+                        result.max_drawdown_pct,
+                        PgJson(equity_data),
+                        PgJson(trades_data)
+                    ))
+                    backtest_id = cur.fetchone()[0]
+        except Exception as e:
+            logger.error(f"Error storing backtest: {e}")
+            backtest_id = None
+
+        return jsonify({
+            'success': True,
+            'backtest_id': backtest_id,
+            'result': {
+                'strategy_id': strategy_id,
+                'market_id': market_id,
+                'total_trades': result.total_trades,
+                'win_rate': round(result.win_rate, 4),
+                'total_return': round(result.total_return_pct, 4),
+                'sharpe_ratio': round(result.sharpe_ratio, 4),
+                'profit_factor': round(result.profit_factor, 4),
+                'max_drawdown': round(result.max_drawdown_pct, 4),
+            }
+        })
+    except ImportError:
+        return jsonify({'success': False, 'error': 'Backtester module not available'}), 500
+    except Exception as e:
+        logger.exception("Error running backtest")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@app.route('/api/backtests/results')
+@rate_limit("30 per minute")
+def api_backtest_results():
+    """Get stored backtest results."""
+    strategy_id = request.args.get('strategy_id')
+    limit = validate_limit(request.args.get('limit', 20, type=int), max_val=100)
+
+    if not db_configured():
+        return jsonify({'success': True, 'results': []})
+
+    from server.database import get_cursor as db_get_cursor
+    with db_get_cursor(dict_cursor=True) as cur:
+        if cur is None:
+            return jsonify({'success': True, 'results': []})
+
+        if strategy_id:
+            cur.execute("""
+                SELECT id, strategy_id, market_id, total_trades, win_rate, total_return,
+                       sharpe_ratio, profit_factor, max_drawdown, equity_curve, trades, ran_at
+                FROM backtest_results WHERE strategy_id = %s
+                ORDER BY ran_at DESC LIMIT %s
+            """, (strategy_id, limit))
+        else:
+            cur.execute("""
+                SELECT id, strategy_id, market_id, total_trades, win_rate, total_return,
+                       sharpe_ratio, profit_factor, max_drawdown, equity_curve, trades, ran_at
+                FROM backtest_results ORDER BY ran_at DESC LIMIT %s
+            """, (limit,))
+
+        rows = cur.fetchall()
+        results = []
+        for row in rows:
+            results.append({
+                'id': row['id'],
+                'strategy_id': row['strategy_id'],
+                'market_id': row['market_id'],
+                'total_trades': row['total_trades'],
+                'win_rate': float(row['win_rate']) if row['win_rate'] else 0,
+                'total_return': float(row['total_return']) if row['total_return'] else 0,
+                'sharpe_ratio': float(row['sharpe_ratio']) if row['sharpe_ratio'] else 0,
+                'profit_factor': float(row['profit_factor']) if row['profit_factor'] else 0,
+                'max_drawdown': float(row['max_drawdown']) if row['max_drawdown'] else 0,
+                'equity_curve': row['equity_curve'] or [],
+                'trades': row['trades'] or [],
+                'ran_at': row['ran_at'].isoformat() if row['ran_at'] else None
+            })
+
+        return jsonify({'success': True, 'results': results})
+
+
+@app.route('/api/backtests/compare/<strategy_id>')
+@rate_limit("30 per minute")
+def api_backtest_compare(strategy_id):
+    """Compare backtest vs live performance for a strategy."""
+    if not validate_strategy_id(strategy_id):
+        return jsonify({'success': False, 'error': 'Invalid strategy ID'}), 400
+
+    # Get backtest results
+    from server.database import get_cursor as db_get_cursor
+    backtest = None
+    if db_configured():
+        with db_get_cursor(dict_cursor=True) as cur:
+            if cur:
+                cur.execute("""
+                    SELECT total_trades, win_rate, total_return, sharpe_ratio, profit_factor, max_drawdown
+                    FROM backtest_results WHERE strategy_id = %s
+                    ORDER BY ran_at DESC LIMIT 1
+                """, (strategy_id,))
+                row = cur.fetchone()
+                if row:
+                    backtest = {k: float(v) if v is not None else 0 for k, v in dict(row).items()}
+
+    # Get live performance
+    live_perf = None
+    try:
+        all_perf = get_strategy_performance()
+        live_perf = next((s for s in all_perf if s['id'] == strategy_id), None)
+    except Exception:
+        pass
+
+    return jsonify({
+        'success': True,
+        'strategy_id': strategy_id,
+        'backtest': backtest,
+        'live': live_perf
+    })
+
+
+# ============================================
+# User Preferences API Routes (Enhancement #8)
+# ============================================
+
+@app.route('/api/preferences', methods=['GET'])
+@rate_limit("30 per minute")
+def api_get_preferences():
+    """Get user preferences."""
+    user_id = get_auth_user()
+
+    if not db_configured():
+        return jsonify({'success': True, 'preferences': _default_preferences()})
+
+    from server.database import get_cursor as db_get_cursor
+    with db_get_cursor(dict_cursor=True) as cur:
+        if cur is None:
+            return jsonify({'success': True, 'preferences': _default_preferences()})
+
+        cur.execute("SELECT * FROM user_preferences WHERE user_id = %s", (user_id,))
+        row = cur.fetchone()
+        if row:
+            return jsonify({'success': True, 'preferences': {
+                'user_id': row['user_id'],
+                'min_confidence': float(row['min_confidence']) if row['min_confidence'] else 0.7,
+                'enabled_strategies': row['enabled_strategies'] or [],
+                'enabled_categories': row['enabled_categories'] or [],
+                'watchlist': row['watchlist'] or [],
+                'alert_channels': row['alert_channels'] or [],
+            }})
+        return jsonify({'success': True, 'preferences': _default_preferences()})
+
+
+@app.route('/api/preferences', methods=['PUT'])
+@rate_limit("10 per minute")
+def api_update_preferences():
+    """Update user preferences."""
+    if not request.is_json:
+        return jsonify({'success': False, 'error': 'JSON body required'}), 400
+
+    if not db_configured():
+        return jsonify({'success': False, 'error': 'Database not configured'}), 400
+
+    data = request.json
+    user_id = get_auth_user()
+    min_conf = max(0.5, min(0.95, float(data.get('min_confidence', 0.7))))
+    strategies = data.get('enabled_strategies', [])
+    categories = data.get('enabled_categories', [])
+    watchlist = data.get('watchlist', [])
+    channels = data.get('alert_channels', [])
+
+    from server.database import get_cursor as db_get_cursor
+    with db_get_cursor() as cur:
+        if cur is None:
+            return jsonify({'success': False, 'error': 'Database error'}), 500
+
+        cur.execute("""
+            INSERT INTO user_preferences (user_id, min_confidence, enabled_strategies, enabled_categories, watchlist, alert_channels, updated_at)
+            VALUES (%s, %s, %s, %s, %s, %s, NOW())
+            ON CONFLICT (user_id) DO UPDATE SET
+                min_confidence = EXCLUDED.min_confidence,
+                enabled_strategies = EXCLUDED.enabled_strategies,
+                enabled_categories = EXCLUDED.enabled_categories,
+                watchlist = EXCLUDED.watchlist,
+                alert_channels = EXCLUDED.alert_channels,
+                updated_at = NOW()
+        """, (user_id, min_conf, strategies, categories, watchlist, channels))
+
+    # Apply preferences to running services
+    alert_manager.set_min_confidence(min_conf)
+    if strategies and market_scanner:
+        market_scanner.set_strategies(strategies)
+
+    return jsonify({'success': True, 'message': 'Preferences updated'})
+
+
+def _default_preferences():
+    """Return default preferences."""
+    return {
+        'user_id': 'default',
+        'min_confidence': 0.7,
+        'enabled_strategies': [
+            'vwap-reversion', 'rsi-divergence', 'momentum-breakout', 'volume-spike',
+            'mean-reversion-bands', 'scalping-spread', 'breakout-consolidation',
+            'pairs-arbitrage', 'trend-following-ema', 'probability-mispricing',
+            'time-decay', 'overreaction-reversion', 'spread-liquidity'
+        ],
+        'enabled_categories': [],
+        'watchlist': [],
+        'alert_channels': ['telegram'],
+    }
+
+
+# ============================================
+# Enhanced Database Stats (Enhancement #5)
+# ============================================
+
+@app.route('/api/database/detailed-stats')
+@rate_limit("10 per minute")
+def api_detailed_database_stats():
+    """Get detailed database statistics with table sizes."""
+    if not db_configured():
+        return jsonify({'success': False, 'error': 'Database not configured'})
+    try:
+        basic_stats = get_market_stats()
+        table_sizes = get_database_size()
+        return jsonify({
+            'success': True,
+            'stats': basic_stats,
+            'tables': table_sizes
+        })
+    except Exception as e:
+        logger.exception("Error fetching detailed stats")
+        return jsonify({'success': False, 'error': 'Failed to fetch stats'}), 500
 
 
 # ============================================
@@ -1383,6 +1971,14 @@ def api_explore_categories():
     except Exception as e:
         logger.exception("Error fetching explore categories")
         return jsonify({'success': False, 'error': 'Failed to fetch category data'}), 500
+
+
+@app.route('/api/auth/config')
+def api_auth_config():
+    """Return auth configuration so frontend knows if Google Auth is available."""
+    return jsonify({
+        'google_client_id': GOOGLE_CLIENT_ID
+    })
 
 
 @app.route('/api/health')

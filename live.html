@@ -66,15 +66,19 @@
       <div class="nav-links">
         <a href="index.html" class="nav-link">Overview</a>
         <a href="explore.html" class="nav-link">Explore</a>
+        <a href="correlations.html" class="nav-link">Correlations</a>
         <a href="strategies.html" class="nav-link">Strategies</a>
-        <a href="markets.html" class="nav-link">Markets</a>
-        <a href="backtests.html" class="nav-link">Backtests</a>
-        <a href="comparison.html" class="nav-link">Comparison</a>
         <a href="outcomes.html" class="nav-link">Outcomes</a>
         <a href="live.html" class="nav-link active">Live</a>
       </div>
 
       <div class="nav-actions">
+        <a href="settings.html" class="btn btn-ghost btn-sm" title="Settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </a>
+        <script>if(getUserPicture()){document.write('<img src="'+getUserPicture()+'" class="nav-user-avatar" referrerpolicy="no-referrer" alt="User">');}if(getUserName()){document.write('<span class="nav-user-name">'+getUserName()+'</span>');}</script>
         <button class="btn btn-ghost btn-sm" onclick="logout()" title="Logout">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
@@ -114,10 +118,8 @@
       <div class="mobile-nav-links">
         <a href="index.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Overview</a>
         <a href="explore.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Explore</a>
+        <a href="correlations.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Correlations</a>
         <a href="strategies.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Strategies</a>
-        <a href="markets.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Markets</a>
-        <a href="backtests.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Backtests</a>
-        <a href="comparison.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Comparison</a>
         <a href="outcomes.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Outcomes</a>
         <a href="live.html" class="mobile-nav-link active" @click="$store.app.closeMobileMenu()">Live</a>
       </div>
@@ -206,6 +208,7 @@
                 :disabled="!selectedMarket"
               >
                 <option value="">-- Select a strategy --</option>
+                <option value="consensus">Consensus (All Strategies)</option>
                 <template x-for="strategy in strategies" :key="strategy.id">
                   <option :value="strategy.id" x-text="strategy.name"></option>
                 </template>
@@ -406,6 +409,61 @@
         </section>
       </div>
     </template>
+
+    <!-- Consensus Visualization (Enhancement #1) -->
+    <section class="container mb-8" x-show="consensusData && selectedStrategy === 'consensus'" x-cloak>
+      <div class="card animate-fade-in-up">
+        <div class="card-header">
+          <h2 class="text-xl font-semibold">Consensus Analysis</h2>
+          <span class="badge" :class="consensusData?.direction === 'BUY' ? 'badge-success' : consensusData?.direction === 'SELL' ? 'badge-danger' : 'badge-secondary'"
+                x-text="consensusData?.direction || 'HOLD'"></span>
+        </div>
+        <div class="card-body">
+          <div class="mb-4">
+            <div class="text-sm text-muted mb-1">Consensus Score</div>
+            <div class="flex items-center gap-3">
+              <div style="flex: 1; height: 8px; background: var(--bg-tertiary); border-radius: 4px; overflow: hidden;">
+                <div style="height: 100%; border-radius: 4px; transition: width 0.3s;"
+                     :style="{ width: ((consensusData?.consensus_score || 0) * 100) + '%', background: consensusData?.direction === 'BUY' ? 'var(--emerald-500)' : consensusData?.direction === 'SELL' ? 'var(--rose-500)' : 'var(--text-muted)' }"></div>
+              </div>
+              <span class="font-mono font-bold" x-text="((consensusData?.consensus_score || 0) * 100).toFixed(0) + '%'"></span>
+            </div>
+          </div>
+          <!-- Weight bars per strategy -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <template x-for="sig in (consensusData?.individual_signals || [])" :key="sig.strategy_id">
+              <div class="flex items-center gap-2 p-2 rounded" style="background: var(--bg-tertiary);">
+                <span class="badge badge-sm" :class="sig.signal === 'BUY' ? 'badge-success' : sig.signal === 'SELL' ? 'badge-danger' : 'badge-secondary'"
+                      x-text="sig.signal" style="min-width: 40px; text-align: center;"></span>
+                <span class="text-xs flex-1 truncate" x-text="sig.strategy_id"></span>
+                <span class="font-mono text-xs text-muted" x-text="'w:' + sig.weight.toFixed(2)"></span>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recent News Sidebar (Enhancement #6) -->
+    <section class="container mb-8" x-show="newsHeadlines.length > 0" x-cloak>
+      <div class="card animate-fade-in-up">
+        <div class="card-header">
+          <h2 class="text-lg font-semibold">Recent News</h2>
+          <span class="text-sm text-muted" x-text="newsHeadlines.length + ' headlines'"></span>
+        </div>
+        <div class="card-body p-0">
+          <template x-for="(headline, idx) in newsHeadlines.slice(0, 5)" :key="idx">
+            <div class="px-4 py-3" style="border-bottom: 1px solid var(--border-color);">
+              <div class="text-sm" x-text="headline.title"></div>
+              <div class="flex justify-between mt-1">
+                <span class="badge badge-secondary text-xs" x-text="headline.category"></span>
+                <span class="text-xs text-muted" x-text="headline.fetched_at ? new Date(headline.fetched_at).toLocaleTimeString() : ''"></span>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </section>
 
     <!-- Error Display -->
     <section class="container mb-8" x-show="error">
