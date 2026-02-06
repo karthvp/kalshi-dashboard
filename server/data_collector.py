@@ -236,3 +236,84 @@ def get_market_stats() -> dict:
             'oldest_data': time_range['oldest'].isoformat() if time_range['oldest'] else None,
             'newest_data': time_range['newest'].isoformat() if time_range['newest'] else None
         }
+
+
+def get_outcomes_data(limit: int = 200) -> list:
+    """
+    Get all signals where alerts were sent, joined with market metadata.
+
+    Args:
+        limit: Maximum number of results to return
+
+    Returns:
+        List of dicts with signal + market info
+    """
+    with get_cursor(dict_cursor=True) as cur:
+        if cur is None:
+            return []
+
+        cur.execute("""
+            SELECT
+                s.id,
+                s.time,
+                s.ticker,
+                s.strategy_id,
+                s.signal_type,
+                s.price,
+                s.confidence,
+                s.reason,
+                m.title AS market_title,
+                m.category,
+                m.expiration_time
+            FROM signals s
+            LEFT JOIN markets m ON s.ticker = m.ticker
+            WHERE s.alert_sent = TRUE
+            ORDER BY s.time DESC
+            LIMIT %s
+        """, (limit,))
+
+        rows = cur.fetchall()
+        results = []
+        for row in rows:
+            results.append({
+                'id': row['id'],
+                'time': row['time'].isoformat() if row['time'] else None,
+                'ticker': row['ticker'],
+                'strategy_id': row['strategy_id'],
+                'signal_type': row['signal_type'],
+                'price': float(row['price']) if row['price'] is not None else None,
+                'confidence': float(row['confidence']) if row['confidence'] is not None else None,
+                'reason': row['reason'],
+                'market_title': row['market_title'],
+                'category': row['category'],
+                'expiration_time': row['expiration_time'].isoformat() if row.get('expiration_time') else None
+            })
+        return results
+
+
+def get_latest_price(ticker: str) -> float:
+    """
+    Get the most recent yes_price from price_history for a ticker.
+
+    Args:
+        ticker: Market ticker
+
+    Returns:
+        Latest yes_price as float, or None if not found
+    """
+    with get_cursor(dict_cursor=True) as cur:
+        if cur is None:
+            return None
+
+        cur.execute("""
+            SELECT yes_price
+            FROM price_history
+            WHERE ticker = %s
+            ORDER BY time DESC
+            LIMIT 1
+        """, (ticker,))
+
+        row = cur.fetchone()
+        if row and row['yes_price'] is not None:
+            return float(row['yes_price'])
+        return None

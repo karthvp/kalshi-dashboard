@@ -40,13 +40,13 @@ from backtester.kalshi_api import KalshiClient, transform_to_ohlcv, transform_ma
 # Import new modules for database and alerts
 try:
     from server.database import init_schema, test_connection, is_configured as db_configured
-    from server.data_collector import DataCollector, get_price_history, get_ohlcv_candles, get_market_stats
+    from server.data_collector import DataCollector, get_price_history, get_ohlcv_candles, get_market_stats, get_outcomes_data, get_latest_price
     from server.notifications import TelegramNotifier
     from server.alert_manager import AlertManager, MarketScanner
 except ImportError:
     # Handle relative imports when running directly
     from database import init_schema, test_connection, is_configured as db_configured
-    from data_collector import DataCollector, get_price_history, get_ohlcv_candles, get_market_stats
+    from data_collector import DataCollector, get_price_history, get_ohlcv_candles, get_market_stats, get_outcomes_data, get_latest_price
     from notifications import TelegramNotifier
     from alert_manager import AlertManager, MarketScanner
 
@@ -989,6 +989,165 @@ def api_stop_scanner():
         'scanner_running': False,
         'collector_running': False
     })
+
+
+# ============================================
+# Outcomes API Routes
+# ============================================
+
+def enrich_outcomes_with_settlement(outcomes):
+    """
+    For each outcome, determine settlement price using priority cascade:
+    1. Kalshi API result field for resolved markets
+    2. Latest price from price_history for expired markets
+    3. Current market bid price for active markets (marked unrealized)
+    """
+    if not outcomes:
+        return outcomes
+
+    # Collect unique tickers
+    tickers = list(set(o['ticker'] for o in outcomes if o.get('ticker')))
+    settlement_cache = {}
+
+    client = get_api()
+
+    for ticker in tickers:
+        settlement = None
+        status = 'unknown'
+
+        # Skip Kalshi API for demo tickers
+        if not ticker.startswith('DEMO-') and client:
+            try:
+                market_data = client.get_market(ticker)
+                market = market_data.get('market', {})
+                result = market.get('result')
+
+                if result == 'yes':
+                    settlement = 1.00
+                    status = 'settled'
+                elif result == 'no':
+                    settlement = 0.00
+                    status = 'settled'
+                elif market.get('status') == 'closed' or market.get('close_time'):
+                    # Market closed but no result yet - use latest price
+                    latest = get_latest_price(ticker)
+                    if latest is not None:
+                        settlement = latest
+                        status = 'expired'
+                else:
+                    # Active market - use current yes bid
+                    yes_bid = market.get('yes_bid')
+                    if yes_bid is not None:
+                        settlement = yes_bid / 100.0 if yes_bid > 1 else yes_bid
+                        status = 'active'
+            except Exception as e:
+                logger.debug(f"[Outcomes] Could not fetch market {ticker}: {e}")
+
+        # Fallback to price_history
+        if settlement is None:
+            latest = get_latest_price(ticker)
+            if latest is not None:
+                settlement = latest
+                status = 'active' if status == 'unknown' else status
+
+        settlement_cache[ticker] = {'settlement': settlement, 'status': status}
+
+    # Enrich each outcome
+    for outcome in outcomes:
+        ticker = outcome.get('ticker')
+        cache_entry = settlement_cache.get(ticker, {})
+        settlement = cache_entry.get('settlement')
+        status = cache_entry.get('status', 'unknown')
+
+        outcome['settlement_price'] = settlement
+        outcome['status'] = status
+
+        # Calculate P&L
+        alert_price = outcome.get('price')
+        if settlement is not None and alert_price is not None:
+            if outcome.get('signal_type') == 'BUY':
+                outcome['pnl'] = round((settlement - alert_price) * 100, 2)
+            elif outcome.get('signal_type') == 'SELL':
+                outcome['pnl'] = round((alert_price - settlement) * 100, 2)
+            else:
+                outcome['pnl'] = None
+        else:
+            outcome['pnl'] = None
+
+    return outcomes
+
+
+def calculate_outcomes_summary(outcomes):
+    """Calculate aggregate stats for outcomes."""
+    valid = [o for o in outcomes if o.get('pnl') is not None]
+
+    if not valid:
+        return {
+            'total_pnl': 0,
+            'win_rate': 0,
+            'total_alerts': len(outcomes),
+            'wins': 0,
+            'losses': 0,
+            'best_trade': None,
+            'worst_trade': None
+        }
+
+    wins = [o for o in valid if o['pnl'] > 0]
+    losses = [o for o in valid if o['pnl'] <= 0]
+    total_pnl = sum(o['pnl'] for o in valid)
+    win_rate = (len(wins) / len(valid) * 100) if valid else 0
+
+    best = max(valid, key=lambda o: o['pnl'])
+    worst = min(valid, key=lambda o: o['pnl'])
+
+    return {
+        'total_pnl': round(total_pnl, 2),
+        'win_rate': round(win_rate, 1),
+        'total_alerts': len(outcomes),
+        'wins': len(wins),
+        'losses': len(losses),
+        'best_trade': {
+            'pnl': best['pnl'],
+            'ticker': best.get('ticker'),
+            'market_title': best.get('market_title')
+        },
+        'worst_trade': {
+            'pnl': worst['pnl'],
+            'ticker': worst.get('ticker'),
+            'market_title': worst.get('market_title')
+        }
+    }
+
+
+@app.route('/api/outcomes')
+@rate_limit("30 per minute")
+def api_get_outcomes():
+    """Get outcomes data with P&L for all sent alerts."""
+    if not db_configured():
+        return jsonify({
+            'success': True,
+            'outcomes': [],
+            'summary': calculate_outcomes_summary([]),
+            'message': 'Database not configured. Set DATABASE_URL to track alert outcomes.'
+        })
+
+    try:
+        limit = validate_limit(request.args.get('limit', 200, type=int), max_val=500, default=200)
+        outcomes = get_outcomes_data(limit)
+        outcomes = enrich_outcomes_with_settlement(outcomes)
+        summary = calculate_outcomes_summary(outcomes)
+
+        return jsonify({
+            'success': True,
+            'outcomes': outcomes,
+            'summary': summary
+        })
+    except Exception as e:
+        logger.exception("Error fetching outcomes data")
+        return jsonify({
+            'success': False,
+            'error': 'Failed to fetch outcomes data'
+        }), 500
 
 
 @app.route('/api/database/stats')

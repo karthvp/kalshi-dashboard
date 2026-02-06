@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alert Outcomes - Kalshi Dashboard</title>
+  <meta name="description" content="Track the P&L outcomes of all Telegram alerts sent by the Kalshi Dashboard trading strategies.">
+
+  <!-- Theme Color for Mobile Browsers -->
+  <meta name="theme-color" content="#10b981">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/components.css">
+
+  <!-- Alpine.js -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+  <!-- Auth Check -->
+  <script src="js/auth.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <div class="nav-brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 3v18h18"/>
+            <path d="M18 17V9"/>
+            <path d="M13 17V5"/>
+            <path d="M8 17v-3"/>
+          </svg>
+        </div>
+        <span>Kalshi Dashboard</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="index.html" class="nav-link">Overview</a>
+        <a href="explore.html" class="nav-link">Explore</a>
+        <a href="strategies.html" class="nav-link">Strategies</a>
+        <a href="markets.html" class="nav-link">Markets</a>
+        <a href="backtests.html" class="nav-link">Backtests</a>
+        <a href="comparison.html" class="nav-link">Comparison</a>
+        <a href="outcomes.html" class="nav-link active">Outcomes</a>
+        <a href="live.html" class="nav-link">Live</a>
+      </div>
+
+      <div class="nav-actions">
+        <button class="btn btn-ghost btn-sm" onclick="logout()" title="Logout">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
+        <button class="theme-toggle" @click="$store.app.toggleTheme()" aria-label="Toggle theme">
+          <div class="theme-toggle-thumb">
+            <svg x-show="$store.app.theme === 'light'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="5"/>
+              <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+            </svg>
+            <svg x-show="$store.app.theme === 'dark'" class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </div>
+        </button>
+
+        <button class="nav-menu-btn" @click="$store.app.toggleMobileMenu()">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 12h18M3 6h18M3 18h18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Mobile Navigation -->
+  <div class="mobile-nav" :class="{ 'open': $store.app.mobileMenuOpen }" @click.self="$store.app.closeMobileMenu()">
+    <div class="mobile-nav-panel">
+      <button class="btn btn-ghost btn-icon" @click="$store.app.closeMobileMenu()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+      <div class="mobile-nav-links">
+        <a href="index.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Overview</a>
+        <a href="explore.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Explore</a>
+        <a href="strategies.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Strategies</a>
+        <a href="markets.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Markets</a>
+        <a href="backtests.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Backtests</a>
+        <a href="comparison.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Comparison</a>
+        <a href="outcomes.html" class="mobile-nav-link active" @click="$store.app.closeMobileMenu()">Outcomes</a>
+        <a href="live.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Live</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main x-data="outcomes" x-init="init()">
+    <!-- Page Header -->
+    <section class="container py-8">
+      <h1 class="text-3xl font-bold mb-2 animate-fade-in-up">Alert Outcomes</h1>
+      <p class="text-secondary animate-fade-in-up stagger-1">
+        Track the P&L performance of every Telegram alert sent by your trading strategies.
+      </p>
+    </section>
+
+    <!-- Loading State -->
+    <section class="container mb-8" x-show="loading">
+      <div class="card">
+        <div class="card-body text-center py-12">
+          <div class="loading-spinner mx-auto mb-4"></div>
+          <p class="text-muted">Loading outcomes data...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Error State -->
+    <section class="container mb-8" x-show="!loading && error" x-cloak>
+      <div class="card">
+        <div class="card-body text-center py-12">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin: 0 auto 1rem; opacity: 0.5; color: var(--danger-500);">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="15" y1="9" x2="9" y2="15"/>
+            <line x1="9" y1="9" x2="15" y2="15"/>
+          </svg>
+          <p class="text-danger mb-2" x-text="error"></p>
+          <button class="btn btn-primary btn-sm" @click="loadOutcomes()">Retry</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Content (shown when loaded) -->
+    <template x-if="loaded && !error">
+      <div>
+        <!-- Summary KPI Cards -->
+        <section class="container mb-8">
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in-up stagger-2">
+            <!-- Total P&L -->
+            <div class="card hover-lift">
+              <div class="card-body">
+                <div class="flex items-center gap-3 mb-2">
+                  <div class="kpi-icon" :class="(summary.total_pnl || 0) >= 0 ? 'success' : 'danger'">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <line x1="12" y1="1" x2="12" y2="23"/>
+                      <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                    </svg>
+                  </div>
+                  <div class="text-sm text-muted">Total P&L</div>
+                </div>
+                <div class="text-3xl font-mono font-bold" :class="getPnLClass(summary.total_pnl)" x-text="formatTotalPnL(summary.total_pnl)"></div>
+              </div>
+            </div>
+
+            <!-- Win Rate -->
+            <div class="card hover-lift">
+              <div class="card-body">
+                <div class="flex items-center gap-3 mb-2">
+                  <div class="kpi-icon" :class="(summary.win_rate || 0) >= 50 ? 'success' : 'warning'">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                      <polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                  </div>
+                  <div class="text-sm text-muted">Win Rate</div>
+                </div>
+                <div class="text-3xl font-mono font-bold" x-text="(summary.win_rate || 0).toFixed(1) + '%'"></div>
+                <div class="text-sm text-muted mt-1" x-text="(summary.wins || 0) + 'W / ' + (summary.losses || 0) + 'L'"></div>
+              </div>
+            </div>
+
+            <!-- Total Alerts -->
+            <div class="card hover-lift">
+              <div class="card-body">
+                <div class="flex items-center gap-3 mb-2">
+                  <div class="kpi-icon info">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                      <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                    </svg>
+                  </div>
+                  <div class="text-sm text-muted">Total Alerts</div>
+                </div>
+                <div class="text-3xl font-mono font-bold" x-text="summary.total_alerts || 0"></div>
+              </div>
+            </div>
+
+            <!-- Best / Worst Trade -->
+            <div class="card hover-lift">
+              <div class="card-body">
+                <div class="flex items-center gap-3 mb-2">
+                  <div class="kpi-icon primary">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                    </svg>
+                  </div>
+                  <div class="text-sm text-muted">Best / Worst</div>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span class="text-lg font-mono font-bold text-success" x-text="summary.best_trade ? formatPnL(summary.best_trade.pnl) : '-'"></span>
+                  <span class="text-muted">/</span>
+                  <span class="text-lg font-mono font-bold text-danger" x-text="summary.worst_trade ? formatPnL(summary.worst_trade.pnl) : '-'"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Empty State -->
+        <section class="container mb-8" x-show="outcomes.length === 0" x-cloak>
+          <div class="card">
+            <div class="card-body text-center py-12">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin: 0 auto 1rem; opacity: 0.5;">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+              <p class="text-muted mb-2">No alerts have been sent yet.</p>
+              <p class="text-sm text-secondary">Configure Telegram notifications and enable the market scanner to start receiving alerts.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Search & Filter Bar + Table -->
+        <section class="container mb-8" x-show="outcomes.length > 0">
+          <div class="card animate-fade-in-up stagger-3">
+            <div class="card-header">
+              <div class="flex flex-col gap-4" style="width: 100%;">
+                <div class="flex items-center justify-between flex-wrap gap-4">
+                  <h2 class="text-xl font-semibold">Alert History</h2>
+                  <div class="text-sm text-muted" x-text="filteredOutcomes.length + ' of ' + outcomes.length + ' alerts'"></div>
+                </div>
+
+                <!-- Search -->
+                <div class="flex flex-wrap items-center gap-3">
+                  <div style="position: relative; flex: 1; min-width: 200px; max-width: 350px;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); opacity: 0.4;">
+                      <circle cx="11" cy="11" r="8"/>
+                      <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    </svg>
+                    <input type="text"
+                           x-model="searchQuery"
+                           placeholder="Search market, ticker, strategy..."
+                           class="input"
+                           style="padding-left: 36px; width: 100%;">
+                  </div>
+
+                  <!-- Signal Type Pills -->
+                  <div class="flex gap-1">
+                    <template x-for="type in ['All', 'BUY', 'SELL']" :key="type">
+                      <button class="btn btn-sm"
+                              :class="filterType === type ? 'btn-primary' : 'btn-ghost'"
+                              @click="setFilterType(type)"
+                              x-text="type"></button>
+                    </template>
+                  </div>
+
+                  <!-- Status Pills -->
+                  <div class="flex gap-1">
+                    <template x-for="status in ['All', 'Settled', 'Active']" :key="status">
+                      <button class="btn btn-sm"
+                              :class="filterStatus === status ? 'btn-primary' : 'btn-ghost'"
+                              @click="setFilterStatus(status)"
+                              x-text="status"></button>
+                    </template>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Table -->
+            <div class="table-container" style="border: none; border-radius: 0;">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th class="sortable" @click="toggleSort('time')">
+                      Time
+                      <span class="sort-icon" :class="{ 'asc': sortBy === 'time' && sortDir === 'asc', 'desc': sortBy === 'time' && sortDir === 'desc' }">&#8595;</span>
+                    </th>
+                    <th class="sortable" @click="toggleSort('signal_type')">Signal</th>
+                    <th class="sortable" @click="toggleSort('market_title')">Market</th>
+                    <th class="sortable" @click="toggleSort('strategy_id')">Strategy</th>
+                    <th class="sortable text-right" @click="toggleSort('price')">
+                      Alert Price
+                      <span class="sort-icon" :class="{ 'asc': sortBy === 'price' && sortDir === 'asc', 'desc': sortBy === 'price' && sortDir === 'desc' }">&#8595;</span>
+                    </th>
+                    <th class="sortable text-right" @click="toggleSort('settlement_price')">
+                      Settlement
+                      <span class="sort-icon" :class="{ 'asc': sortBy === 'settlement_price' && sortDir === 'asc', 'desc': sortBy === 'settlement_price' && sortDir === 'desc' }">&#8595;</span>
+                    </th>
+                    <th class="sortable text-right" @click="toggleSort('pnl')">
+                      P&L
+                      <span class="sort-icon" :class="{ 'asc': sortBy === 'pnl' && sortDir === 'asc', 'desc': sortBy === 'pnl' && sortDir === 'desc' }">&#8595;</span>
+                    </th>
+                    <th class="sortable" @click="toggleSort('status')">Status</th>
+                    <th class="sortable text-right" @click="toggleSort('confidence')">
+                      Confidence
+                      <span class="sort-icon" :class="{ 'asc': sortBy === 'confidence' && sortDir === 'asc', 'desc': sortBy === 'confidence' && sortDir === 'desc' }">&#8595;</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="outcome in filteredOutcomes" :key="outcome.id">
+                    <tr class="table-row-highlight">
+                      <td class="font-mono text-sm" x-text="formatDate(outcome.time)"></td>
+                      <td>
+                        <span class="badge" :class="getSignalClass(outcome.signal_type)" x-text="outcome.signal_type"></span>
+                      </td>
+                      <td>
+                        <div class="font-medium" x-text="outcome.market_title || outcome.ticker" style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></div>
+                        <div class="text-xs text-muted font-mono" x-text="outcome.ticker"></div>
+                      </td>
+                      <td x-text="formatStrategy(outcome.strategy_id)"></td>
+                      <td class="text-right font-mono" x-text="formatPrice(outcome.price)"></td>
+                      <td class="text-right font-mono" x-text="formatPrice(outcome.settlement_price)"></td>
+                      <td class="text-right font-mono font-semibold" :class="getPnLClass(outcome.pnl)" x-text="formatPnL(outcome.pnl)"></td>
+                      <td>
+                        <span class="badge" :class="getStatusClass(outcome.status)" x-text="getStatusLabel(outcome.status)"></span>
+                      </td>
+                      <td class="text-right font-mono" x-text="formatConfidence(outcome.confidence)"></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+
+              <!-- No results from filters -->
+              <div x-show="filteredOutcomes.length === 0 && outcomes.length > 0" class="text-center py-8">
+                <p class="text-muted">No alerts match your search or filters.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </template>
+
+    <!-- Footer -->
+    <footer class="footer container">
+      <div class="footer-content">
+        <div class="footer-text">
+          Kalshi Trading Dashboard &copy; 2025
+        </div>
+        <div class="last-updated">
+          <span class="last-updated-dot"></span>
+          <span>Last updated: <span x-text="$store.app.lastUpdated ? new Date($store.app.lastUpdated).toLocaleString() : 'Loading...'"></span></span>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Scripts -->
+  <script src="js/data-loader.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/animations.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

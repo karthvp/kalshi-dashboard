@@ -559,6 +559,177 @@ document.addEventListener('alpine:init', () => {
     }
   }));
 
+  // Outcomes Page Component
+  Alpine.data('outcomes', () => ({
+    outcomes: [],
+    summary: {},
+    sortBy: 'time',
+    sortDir: 'desc',
+    searchQuery: '',
+    filterType: 'All',
+    filterStatus: 'All',
+    loading: true,
+    error: null,
+    loaded: false,
+
+    async init() {
+      console.log('[Outcomes] Initializing...');
+      await this.loadOutcomes();
+    },
+
+    async loadOutcomes() {
+      this.loading = true;
+      this.error = null;
+
+      try {
+        const res = await fetch('/api/outcomes');
+        const data = await res.json();
+
+        if (data.success) {
+          this.outcomes = data.outcomes || [];
+          this.summary = data.summary || {};
+          if (data.message) {
+            console.log('[Outcomes]', data.message);
+          }
+        } else {
+          this.error = data.error || 'Failed to load outcomes';
+        }
+      } catch (e) {
+        this.error = 'Failed to connect to API server. Make sure the Flask server is running.';
+        console.error('[Outcomes] Error:', e);
+      } finally {
+        this.loading = false;
+        this.loaded = true;
+      }
+
+      console.log('[Outcomes] Loaded', this.outcomes.length, 'outcomes');
+    },
+
+    get filteredOutcomes() {
+      let results = this.outcomes;
+
+      // Search filter
+      if (this.searchQuery) {
+        const q = this.searchQuery.toLowerCase();
+        results = results.filter(o =>
+          (o.market_title || '').toLowerCase().includes(q) ||
+          (o.ticker || '').toLowerCase().includes(q) ||
+          (o.strategy_id || '').toLowerCase().includes(q) ||
+          (o.reason || '').toLowerCase().includes(q)
+        );
+      }
+
+      // Signal type filter
+      if (this.filterType !== 'All') {
+        results = results.filter(o => o.signal_type === this.filterType);
+      }
+
+      // Status filter
+      if (this.filterStatus !== 'All') {
+        if (this.filterStatus === 'Settled') {
+          results = results.filter(o => o.status === 'settled');
+        } else if (this.filterStatus === 'Active') {
+          results = results.filter(o => o.status === 'active' || o.status === 'expired');
+        }
+      }
+
+      // Sort
+      results = [...results].sort((a, b) => {
+        let aVal = a[this.sortBy];
+        let bVal = b[this.sortBy];
+
+        // Push nulls to bottom
+        if (aVal == null && bVal == null) return 0;
+        if (aVal == null) return 1;
+        if (bVal == null) return -1;
+
+        if (this.sortDir === 'desc') [aVal, bVal] = [bVal, aVal];
+        return aVal > bVal ? 1 : aVal < bVal ? -1 : 0;
+      });
+
+      return results;
+    },
+
+    toggleSort(field) {
+      if (this.sortBy === field) {
+        this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        this.sortBy = field;
+        this.sortDir = field === 'time' ? 'desc' : 'desc';
+      }
+    },
+
+    setFilterType(type) {
+      this.filterType = type;
+    },
+
+    setFilterStatus(status) {
+      this.filterStatus = status;
+    },
+
+    formatDate(dateStr) {
+      if (!dateStr) return '-';
+      return new Date(dateStr).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    },
+
+    formatPrice(price) {
+      if (price === null || price === undefined) return '-';
+      return (price * 100).toFixed(0) + '\u00A2';
+    },
+
+    formatPnL(pnl) {
+      if (pnl === null || pnl === undefined) return '-';
+      const prefix = pnl >= 0 ? '+$' : '-$';
+      return prefix + Math.abs(pnl).toFixed(2);
+    },
+
+    formatTotalPnL(pnl) {
+      if (!pnl && pnl !== 0) return '$0.00';
+      const prefix = pnl >= 0 ? '+$' : '-$';
+      return prefix + Math.abs(pnl).toFixed(2);
+    },
+
+    formatStrategy(id) {
+      if (!id) return '-';
+      return id.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    },
+
+    formatConfidence(conf) {
+      if (conf === null || conf === undefined) return '-';
+      return (conf * 100).toFixed(0) + '%';
+    },
+
+    getPnLClass(pnl) {
+      if (pnl === null || pnl === undefined) return '';
+      return pnl >= 0 ? 'text-success' : 'text-danger';
+    },
+
+    getSignalClass(type) {
+      if (type === 'BUY') return 'badge-success';
+      if (type === 'SELL') return 'badge-danger';
+      return 'badge-secondary';
+    },
+
+    getStatusClass(status) {
+      if (status === 'settled') return 'badge-primary';
+      if (status === 'active') return 'badge-warning';
+      if (status === 'expired') return 'badge-secondary';
+      return 'badge-secondary';
+    },
+
+    getStatusLabel(status) {
+      if (status === 'settled') return 'Settled';
+      if (status === 'active') return 'Active';
+      if (status === 'expired') return 'Expired';
+      return 'Unknown';
+    }
+  }));
+
   // Live Strategy Testing Component
   Alpine.data('live', () => ({
     markets: [],
