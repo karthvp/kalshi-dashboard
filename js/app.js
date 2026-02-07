@@ -190,6 +190,12 @@ document.addEventListener('alpine:init', () => {
   // Strategies Page Component
   Alpine.data('strategies', () => ({
     strategies: [],
+    communityStrategies: [],
+    showSubmitModal: false,
+    submitInput: '',
+    submitLoading: false,
+    submitError: null,
+    submitSuccess: null,
     filter: 'all',
     expandedId: null,
     loaded: false,
@@ -236,15 +242,33 @@ document.addEventListener('alpine:init', () => {
 
       this.loaded = true;
       console.log('[Strategies] Loaded', this.strategies.length, 'strategies');
+
+      // Fetch community strategies
+      try {
+        const communityRes = await fetch('/api/strategies/community');
+        const communityData = await communityRes.json();
+        if (communityData.success && communityData.strategies) {
+          this.communityStrategies = communityData.strategies;
+          console.log('[Strategies] Loaded', this.communityStrategies.length, 'community strategies');
+        }
+      } catch (e) {
+        // Community strategies are optional
+        console.log('[Strategies] Community strategies not available');
+      }
+    },
+
+    get allStrategiesMerged() {
+      return [...this.strategies, ...this.communityStrategies];
     },
 
     get filteredStrategies() {
-      if (this.filter === 'all') return this.strategies;
-      return this.strategies.filter(s => s.type === this.filter);
+      const all = this.allStrategiesMerged;
+      if (this.filter === 'all') return all;
+      return all.filter(s => s.type === this.filter);
     },
 
     get strategyTypes() {
-      const types = [...new Set(this.strategies.map(s => s.type))];
+      const types = [...new Set(this.allStrategiesMerged.map(s => s.type))];
       return ['all', ...types];
     },
 
@@ -303,6 +327,53 @@ document.addEventListener('alpine:init', () => {
         return data.optimized || null;
       } catch (e) {
         return null;
+      }
+    },
+
+    openSubmitModal() {
+      this.showSubmitModal = true;
+      this.submitInput = '';
+      this.submitError = null;
+      this.submitSuccess = null;
+    },
+
+    closeSubmitModal() {
+      this.showSubmitModal = false;
+      this.submitInput = '';
+      this.submitError = null;
+      this.submitSuccess = null;
+    },
+
+    async submitStrategy() {
+      if (!this.submitInput.trim() || this.submitLoading) return;
+      this.submitLoading = true;
+      this.submitError = null;
+      this.submitSuccess = null;
+
+      try {
+        const token = typeof getAuthToken === 'function' ? getAuthToken() : '';
+        const res = await fetch('/api/strategies/community/submit', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + token
+          },
+          body: JSON.stringify({ input: this.submitInput })
+        });
+        const data = await res.json();
+
+        if (data.success && data.strategy) {
+          this.communityStrategies.unshift(data.strategy);
+          this.submitSuccess = `Strategy "${data.strategy.name}" submitted successfully!`;
+          setTimeout(() => this.closeSubmitModal(), 2000);
+        } else {
+          this.submitError = data.error || 'Failed to submit strategy';
+        }
+      } catch (e) {
+        this.submitError = 'Network error. Please try again.';
+        console.error('[Strategies] Submit error:', e);
+      } finally {
+        this.submitLoading = false;
       }
     }
   }));

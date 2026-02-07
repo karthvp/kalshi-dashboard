@@ -232,6 +232,22 @@ def init_schema():
         created_at TIMESTAMPTZ DEFAULT NOW(),
         updated_at TIMESTAMPTZ DEFAULT NOW()
     );
+
+    -- Community strategies table (AI-parsed user submissions)
+    CREATE TABLE IF NOT EXISTS community_strategies (
+        id SERIAL PRIMARY KEY,
+        strategy_id VARCHAR(100) UNIQUE NOT NULL,
+        name VARCHAR(200) NOT NULL,
+        type VARCHAR(50) NOT NULL,
+        description TEXT NOT NULL,
+        preferred_categories TEXT[],
+        optimal_timeframes TEXT[],
+        submitted_by VARCHAR(100) DEFAULT 'anonymous',
+        original_input TEXT NOT NULL,
+        status VARCHAR(20) DEFAULT 'active',
+        created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_community_strategies_status ON community_strategies (status, created_at DESC);
     """
 
     # TimescaleDB hypertable creation (optional - only if TimescaleDB extension exists)
@@ -329,7 +345,7 @@ def get_database_size():
             return {}
         tables = ['markets', 'price_history', 'signals', 'signals_archive',
                   'paper_trades', 'paper_portfolio', 'optimized_params',
-                  'backtest_results', 'user_preferences']
+                  'backtest_results', 'user_preferences', 'community_strategies']
         result = {}
         for table in tables:
             try:

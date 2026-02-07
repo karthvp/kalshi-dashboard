@@ -108,7 +108,11 @@ def validate_strategy_id(strategy_id: str) -> bool:
         'breakout-consolidation', 'pairs-arbitrage', 'trend-following-ema',
         'news-momentum', 'default'
     }
-    return strategy_id in valid_strategies or strategy_id.replace('-', '').isalnum()
+    if strategy_id in valid_strategies:
+        return True
+    if strategy_id.startswith('community-') and strategy_id.replace('-', '').isalnum():
+        return True
+    return strategy_id.replace('-', '').isalnum()
 
 
 def rate_limit(limit_string):
@@ -124,6 +128,7 @@ def rate_limit(limit_string):
 # ============================================
 
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
+ANTHROPIC_API_KEY = os.environ.get('ANTHROPIC_API_KEY', '')
 
 # Cache Google's public keys (refresh every hour)
 _google_certs_cache = {'keys': None, 'timestamp': 0}
@@ -2004,6 +2009,215 @@ def api_detailed_database_stats():
     except Exception as e:
         logger.exception("Error fetching detailed stats")
         return jsonify({'success': False, 'error': 'Failed to fetch stats'}), 500
+
+
+# ============================================
+# Community Strategies API Routes
+# ============================================
+
+import requests as http_requests
+import re
+
+def _ai_parse_strategy(raw_input: str) -> dict:
+    """Parse user strategy input using Anthropic Claude API."""
+    if not ANTHROPIC_API_KEY:
+        return {'error': 'AI processing is not configured. Set ANTHROPIC_API_KEY environment variable.'}
+
+    if not raw_input or len(raw_input.strip()) < 20:
+        return {'error': 'Strategy description must be at least 20 characters.'}
+    if len(raw_input) > 5000:
+        return {'error': 'Strategy description must be under 5000 characters.'}
+
+    prompt = """Parse the following trading strategy description into a structured JSON format.
+Return ONLY valid JSON with these fields:
+- "name": A short, catchy strategy name (2-5 words)
+- "type": One of: "momentum", "volume", "mean-reversion", "trend", "breakout", "scalping", "arbitrage"
+- "description": A clear 1-3 sentence description of how the strategy works
+- "preferred_categories": Array of market categories this suits (from: "Economics", "Politics", "Crypto", "Indices", "Stocks", "Weather")
+- "optimal_timeframes": Array of timeframes (from: "1m", "5m", "15m", "1h", "4h", "1d")
+
+Strategy input:
+"""
+
+    try:
+        resp = http_requests.post(
+            'https://api.anthropic.com/v1/messages',
+            headers={
+                'x-api-key': ANTHROPIC_API_KEY,
+                'anthropic-version': '2023-06-01',
+                'content-type': 'application/json'
+            },
+            json={
+                'model': 'claude-sonnet-4-5-20250929',
+                'max_tokens': 500,
+                'messages': [{'role': 'user', 'content': prompt + raw_input}]
+            },
+            timeout=30
+        )
+
+        if resp.status_code != 200:
+            logger.error(f"[AI] Anthropic API error {resp.status_code}: {resp.text[:200]}")
+            return {'error': 'AI processing failed. Please try again.'}
+
+        result = resp.json()
+        text = result.get('content', [{}])[0].get('text', '')
+
+        # Extract JSON from response (handle markdown code blocks)
+        json_match = re.search(r'\{[\s\S]*\}', text)
+        if not json_match:
+            return {'error': 'AI returned an unexpected format. Please try again.'}
+
+        parsed = json.loads(json_match.group())
+
+        # Validate required fields
+        valid_types = {'momentum', 'volume', 'mean-reversion', 'trend', 'breakout', 'scalping', 'arbitrage'}
+        if not parsed.get('name') or not parsed.get('description'):
+            return {'error': 'AI could not parse a valid strategy. Please add more detail.'}
+
+        if parsed.get('type') not in valid_types:
+            parsed['type'] = 'momentum'  # default fallback
+
+        # Sanitize arrays
+        valid_categories = {'Economics', 'Politics', 'Crypto', 'Indices', 'Stocks', 'Weather'}
+        valid_timeframes = {'1m', '5m', '15m', '1h', '4h', '1d'}
+        parsed['preferred_categories'] = [c for c in (parsed.get('preferred_categories') or []) if c in valid_categories]
+        parsed['optimal_timeframes'] = [t for t in (parsed.get('optimal_timeframes') or []) if t in valid_timeframes]
+
+        return parsed
+
+    except http_requests.exceptions.Timeout:
+        return {'error': 'AI processing timed out. Please try again.'}
+    except json.JSONDecodeError:
+        return {'error': 'AI returned invalid data. Please try again.'}
+    except Exception as e:
+        logger.error(f"[AI] Strategy parse error: {e}")
+        return {'error': 'AI processing failed. Please try again.'}
+
+
+@app.route('/api/strategies/community/submit', methods=['POST'])
+@rate_limit("5 per minute")
+def api_submit_community_strategy():
+    """Submit a new community strategy parsed by AI."""
+    if not request.is_json:
+        return jsonify({'success': False, 'error': 'JSON body required'}), 400
+
+    raw_input = request.json.get('input', '').strip()
+    if not raw_input:
+        return jsonify({'success': False, 'error': 'Strategy description is required'}), 400
+
+    if not db_configured():
+        return jsonify({'success': False, 'error': 'Database not configured. Community strategies require a database.'}), 400
+
+    # Parse with AI
+    parsed = _ai_parse_strategy(raw_input)
+    if 'error' in parsed:
+        return jsonify({'success': False, 'error': parsed['error']}), 400
+
+    # Generate strategy_id slug
+    slug = re.sub(r'[^a-z0-9]+', '-', parsed['name'].lower()).strip('-')
+    strategy_id = f'community-{slug}'
+
+    # Get submitter
+    submitted_by = get_auth_user()
+
+    from server.database import get_cursor as db_get_cursor
+    try:
+        with db_get_cursor(dict_cursor=True) as cur:
+            if cur is None:
+                return jsonify({'success': False, 'error': 'Database error'}), 500
+
+            # Handle duplicate IDs by appending suffix
+            base_id = strategy_id
+            suffix = 0
+            while True:
+                cur.execute("SELECT 1 FROM community_strategies WHERE strategy_id = %s", (strategy_id,))
+                if not cur.fetchone():
+                    break
+                suffix += 1
+                strategy_id = f'{base_id}-{suffix}'
+
+            cur.execute("""
+                INSERT INTO community_strategies
+                (strategy_id, name, type, description, preferred_categories, optimal_timeframes, submitted_by, original_input)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                RETURNING id, strategy_id, name, type, description, preferred_categories, optimal_timeframes, submitted_by, created_at
+            """, (
+                strategy_id,
+                parsed['name'][:200],
+                parsed['type'],
+                parsed['description'],
+                parsed.get('preferred_categories', []),
+                parsed.get('optimal_timeframes', []),
+                submitted_by,
+                raw_input[:5000]
+            ))
+            row = cur.fetchone()
+
+        strategy = {
+            'id': row['strategy_id'],
+            'name': row['name'],
+            'type': row['type'],
+            'description': row['description'],
+            'preferredCategories': row['preferred_categories'] or [],
+            'optimalTimeframes': row['optimal_timeframes'] or [],
+            'submittedBy': row['submitted_by'],
+            'createdAt': row['created_at'].isoformat() if row['created_at'] else None,
+            'isCommunity': True,
+            'totalPnL': 0, 'wins': 0, 'losses': 0, 'avgPnL': 0,
+            'totalTrades': 0, 'bestTrade': None, 'worstTrade': None, 'winRate': 0
+        }
+
+        return jsonify({'success': True, 'strategy': strategy})
+
+    except Exception as e:
+        logger.exception("Error submitting community strategy")
+        return jsonify({'success': False, 'error': 'Failed to save strategy'}), 500
+
+
+@app.route('/api/strategies/community')
+@rate_limit("30 per minute")
+def api_get_community_strategies():
+    """Get all active community strategies."""
+    if not db_configured():
+        return jsonify({'success': True, 'strategies': []})
+
+    from server.database import get_cursor as db_get_cursor
+    try:
+        with db_get_cursor(dict_cursor=True) as cur:
+            if cur is None:
+                return jsonify({'success': True, 'strategies': []})
+
+            cur.execute("""
+                SELECT strategy_id, name, type, description, preferred_categories,
+                       optimal_timeframes, submitted_by, created_at
+                FROM community_strategies
+                WHERE status = 'active'
+                ORDER BY created_at DESC
+                LIMIT 50
+            """)
+            rows = cur.fetchall()
+
+        strategies = []
+        for row in rows:
+            strategies.append({
+                'id': row['strategy_id'],
+                'name': row['name'],
+                'type': row['type'],
+                'description': row['description'],
+                'preferredCategories': row['preferred_categories'] or [],
+                'optimalTimeframes': row['optimal_timeframes'] or [],
+                'submittedBy': row['submitted_by'],
+                'createdAt': row['created_at'].isoformat() if row['created_at'] else None,
+                'isCommunity': True,
+                'totalPnL': 0, 'wins': 0, 'losses': 0, 'avgPnL': 0,
+                'totalTrades': 0, 'bestTrade': None, 'worstTrade': None, 'winRate': 0
+            })
+
+        return jsonify({'success': True, 'strategies': strategies, 'count': len(strategies)})
+
+    except Exception as e:
+        logger.exception("Error fetching community strategies")
+        return jsonify({'success': True, 'strategies': []})
 
 
 # ============================================

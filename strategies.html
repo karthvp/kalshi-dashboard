@@ -101,10 +101,20 @@
   <main x-data="strategies" x-init="init()">
     <!-- Page Header -->
     <section class="container py-8">
-      <h1 class="text-3xl font-bold mb-2 animate-fade-in-up">Strategy Performance</h1>
-      <p class="text-secondary animate-fade-in-up stagger-1">
-        Real performance metrics from live signals and price history data.
-      </p>
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+        <div>
+          <h1 class="text-3xl font-bold mb-2 animate-fade-in-up">Strategy Performance</h1>
+          <p class="text-secondary animate-fade-in-up stagger-1">
+            Real performance metrics from live signals and price history data.
+          </p>
+        </div>
+        <button class="btn btn-primary animate-fade-in-up stagger-1" @click="openSubmitModal()" style="white-space: nowrap;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 6px;">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          Submit Strategy
+        </button>
+      </div>
     </section>
 
     <!-- Filter Pills -->
@@ -147,6 +157,7 @@
                   <td class="font-medium" x-text="strategy.name"></td>
                   <td>
                     <span class="badge badge-secondary" x-text="strategy.type || '-'"></span>
+                    <span x-show="strategy.isCommunity" class="badge" style="background: rgba(56,189,248,0.15); color: #38bdf8; margin-left: 4px;">Community</span>
                   </td>
                   <td class="text-right font-mono" x-text="strategy.totalTrades || 0"></td>
                   <td class="text-right font-mono" :class="(strategy.winRate || 0) >= 50 ? 'text-success' : 'text-danger'"
@@ -178,7 +189,10 @@
             <div class="card-body">
               <div class="flex justify-between items-center mb-4">
                 <h3 class="text-lg font-semibold" x-text="strategy.name"></h3>
-                <span class="badge badge-secondary" x-text="strategy.type || '-'"></span>
+                <div style="display: flex; gap: 4px; align-items: center;">
+                  <span class="badge badge-secondary" x-text="strategy.type || '-'"></span>
+                  <span x-show="strategy.isCommunity" class="badge" style="background: rgba(56,189,248,0.15); color: #38bdf8;">Community</span>
+                </div>
               </div>
 
               <!-- Performance Metrics -->
@@ -206,6 +220,12 @@
 
               <!-- Description (from static config) -->
               <p class="text-sm text-secondary" x-text="strategy.description || ''"></p>
+
+              <!-- Community submitter info -->
+              <div x-show="strategy.isCommunity" class="mt-2 text-xs text-muted" style="display: flex; gap: 8px; align-items: center;">
+                <span x-text="'By ' + (strategy.submittedBy || 'anonymous')"></span>
+                <span x-show="strategy.createdAt" x-text="strategy.createdAt ? new Date(strategy.createdAt).toLocaleDateString() : ''"></span>
+              </div>
 
               <!-- Optimize Button (Enhancement #3) -->
               <div class="mt-4 flex gap-2">
@@ -248,6 +268,44 @@
         </template>
       </div>
     </section>
+
+    <!-- Submit Strategy Modal -->
+    <div class="modal-backdrop" x-show="showSubmitModal" x-transition.opacity @click.self="closeSubmitModal()" style="display: none;">
+      <div class="modal" @click.stop style="max-width: 600px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+          <h2 class="text-xl font-semibold">Submit a Strategy</h2>
+          <button class="btn btn-ghost btn-sm" @click="closeSubmitModal()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 6L6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+        <p class="text-sm text-secondary mb-4">
+          Describe your trading strategy in natural language, Pine Script, or pseudocode. AI will parse it into a structured strategy visible to all users.
+        </p>
+        <textarea
+          x-model="submitInput"
+          class="input"
+          style="width: 100%; min-height: 150px; resize: vertical; font-family: inherit;"
+          placeholder="Example: Buy when RSI drops below 30 and volume is 2x the 20-period average. Sell when RSI crosses above 70 or price hits 5% profit target. Works best on crypto and indices with 15-minute candles."
+          :disabled="submitLoading"
+          maxlength="5000"
+        ></textarea>
+        <div class="text-xs text-muted mt-1 mb-4" x-text="submitInput.length + ' / 5000 characters (min 20)'"></div>
+
+        <!-- Error / Success Messages -->
+        <div x-show="submitError" class="mb-4" style="padding: 0.75rem; border-radius: 8px; background: rgba(244,63,94,0.1); color: #f43f5e; font-size: 0.875rem;" x-text="submitError"></div>
+        <div x-show="submitSuccess" class="mb-4" style="padding: 0.75rem; border-radius: 8px; background: rgba(16,185,129,0.1); color: #10b981; font-size: 0.875rem;" x-text="submitSuccess"></div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+          <button class="btn btn-secondary" @click="closeSubmitModal()" :disabled="submitLoading">Cancel</button>
+          <button class="btn btn-primary" @click="submitStrategy()" :disabled="submitLoading || submitInput.trim().length < 20">
+            <span x-show="!submitLoading">Submit</span>
+            <span x-show="submitLoading">Processing with AI...</span>
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- Footer -->
     <footer class="footer container">
