@@ -68,6 +68,7 @@
         <a href="strategies.html" class="nav-link">Strategies</a>
         <a href="outcomes.html" class="nav-link">Outcomes</a>
         <a href="live.html" class="nav-link">Live</a>
+        <a href="paper.html" class="nav-link">Paper</a>
       </div>
 
       <div class="nav-actions">
@@ -119,6 +120,7 @@
         <a href="strategies.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Strategies</a>
         <a href="outcomes.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Outcomes</a>
         <a href="live.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Live</a>
+        <a href="paper.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Paper</a>
       </div>
     </div>
   </div>
@@ -164,15 +166,22 @@
             <h2 class="text-lg font-semibold">Strongest Correlations</h2>
           </div>
           <div class="card-body p-0">
-            <div class="table-container" style="border: none; max-height: 300px; overflow-y: auto;">
+            <div class="table-container" style="border: none; max-height: 400px; overflow-y: auto;">
               <table class="table">
                 <thead style="position: sticky; top: 0; background: var(--bg-tertiary);">
-                  <tr><th>Pair</th><th class="text-right">Correlation</th></tr>
+                  <tr><th>Market A</th><th>Market B</th><th class="text-right">Correlation</th></tr>
                 </thead>
                 <tbody>
-                  <template x-for="pair in pairs.filter(p => p.correlation > 0).slice(0, 15)" :key="pair.ticker_a + pair.ticker_b">
-                    <tr>
-                      <td class="font-mono text-sm" x-text="pair.ticker_a + ' / ' + pair.ticker_b"></td>
+                  <template x-for="pair in pairs.filter(p => p.correlation > 0).slice(0, 20)" :key="pair.ticker_a + pair.ticker_b">
+                    <tr class="cursor-pointer" @click="highlightPair(pair)" style="transition: background 0.2s;">
+                      <td>
+                        <div class="text-sm font-medium" x-text="pair.title_a || pair.ticker_a" style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></div>
+                        <div class="text-xs text-muted" x-text="pair.category_a || ''"></div>
+                      </td>
+                      <td>
+                        <div class="text-sm font-medium" x-text="pair.title_b || pair.ticker_b" style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></div>
+                        <div class="text-xs text-muted" x-text="pair.category_b || ''"></div>
+                      </td>
                       <td class="text-right font-mono font-bold"
                           :class="pair.correlation > 0.7 ? 'text-success' : ''"
                           x-text="pair.correlation.toFixed(3)"></td>
@@ -198,7 +207,7 @@
                 <tbody>
                   <template x-for="d in divergences" :key="d.ticker_a + d.ticker_b">
                     <tr>
-                      <td class="font-mono text-sm" x-text="d.ticker_a + ' / ' + d.ticker_b"></td>
+                      <td class="text-sm" x-text="(tickerLabels[d.ticker_a] || d.ticker_a) + ' / ' + (tickerLabels[d.ticker_b] || d.ticker_b)" style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></td>
                       <td class="text-right font-mono" x-text="d.historical_correlation.toFixed(3)"></td>
                       <td class="text-right font-mono" x-text="d.recent_correlation.toFixed(3)"></td>
                       <td class="text-right font-mono font-bold text-warning" x-text="d.divergence_score.toFixed(3)"></td>
@@ -224,11 +233,17 @@
         </div>
         <div class="card-body">
           <template x-for="(cluster, idx) in clusters" :key="idx">
-            <div class="mb-3">
-              <span class="text-sm text-muted mr-2" x-text="'Cluster ' + (idx + 1) + ':'"></span>
-              <template x-for="ticker in cluster" :key="ticker">
-                <span class="cluster-badge" x-text="ticker"></span>
-              </template>
+            <div class="mb-4 p-3 rounded-lg" style="background: var(--bg-tertiary);">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="badge badge-primary" x-text="cluster.dominant_category || 'Mixed'"></span>
+                <span class="text-sm font-semibold" x-text="cluster.count + ' markets'"></span>
+                <span class="text-xs text-muted font-mono" x-text="'Avg r=' + (cluster.avg_correlation || 0).toFixed(2)"></span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <template x-for="(title, tIdx) in cluster.titles || cluster.tickers || cluster" :key="tIdx">
+                  <span class="badge badge-secondary text-xs" x-text="title" style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></span>
+                </template>
+              </div>
             </div>
           </template>
         </div>

@@ -72,6 +72,19 @@ class CorrelationAnalyzer:
         min_len = min(len(price_series[t]) for t in tickers)
         aligned = {t: price_series[t][-min_len:] for t in tickers}
 
+        # Look up market titles for all tickers
+        ticker_titles = {}
+        ticker_categories = {}
+        with get_cursor(dict_cursor=True) as cur2:
+            if cur2 is not None:
+                cur2.execute("""
+                    SELECT ticker, title, category FROM markets
+                    WHERE ticker = ANY(%s)
+                """, (tickers,))
+                for row in cur2.fetchall():
+                    ticker_titles[row['ticker']] = row['title'] or row['ticker']
+                    ticker_categories[row['ticker']] = row['category'] or 'Other'
+
         # Compute correlation matrix
         n = len(tickers)
         matrix = [[0.0] * n for _ in range(n)]
@@ -90,14 +103,22 @@ class CorrelationAnalyzer:
                     pairs.append({
                         'ticker_a': tickers[i],
                         'ticker_b': tickers[j],
+                        'title_a': ticker_titles.get(tickers[i], tickers[i]),
+                        'title_b': ticker_titles.get(tickers[j], tickers[j]),
+                        'category_a': ticker_categories.get(tickers[i], 'Other'),
+                        'category_b': ticker_categories.get(tickers[j], 'Other'),
                         'correlation': round(corr, 4)
                     })
 
         # Sort pairs by absolute correlation (strongest first)
         pairs.sort(key=lambda p: abs(p['correlation']), reverse=True)
 
+        # Build ticker→title map for frontend labels
+        ticker_labels = {t: ticker_titles.get(t, t) for t in tickers}
+
         return {
             'tickers': tickers,
+            'ticker_labels': ticker_labels,
             'matrix': matrix,
             'pairs': pairs[:100]
         }
@@ -186,9 +207,46 @@ class CorrelationAnalyzer:
                 if abs(matrix[i][j]) >= threshold:
                     union(i, j)
 
-        clusters = defaultdict(list)
+        raw_clusters = defaultdict(list)
         for i in range(n):
-            clusters[find(i)].append(tickers[i])
+            raw_clusters[find(i)].append(i)
 
-        # Only return clusters with 2+ members
-        return [group for group in clusters.values() if len(group) >= 2]
+        # Only return clusters with 2+ members, enriched with metadata
+        # Look up titles/categories
+        ticker_titles = {}
+        ticker_categories = {}
+        with get_cursor(dict_cursor=True) as cur:
+            if cur is not None:
+                cur.execute("""
+                    SELECT ticker, title, category FROM markets
+                    WHERE ticker = ANY(%s)
+                """, (tickers,))
+                for row in cur.fetchall():
+                    ticker_titles[row['ticker']] = row['title'] or row['ticker']
+                    ticker_categories[row['ticker']] = row['category'] or 'Other'
+
+        enriched = []
+        for indices in raw_clusters.values():
+            if len(indices) < 2:
+                continue
+            group_tickers = [tickers[i] for i in indices]
+            # Compute average internal correlation
+            corr_sum, corr_count = 0.0, 0
+            for a in indices:
+                for b in indices:
+                    if a < b:
+                        corr_sum += abs(matrix[a][b])
+                        corr_count += 1
+            avg_corr = round(corr_sum / corr_count, 3) if corr_count > 0 else 0.0
+            # Dominant category
+            cats = [ticker_categories.get(t, 'Other') for t in group_tickers]
+            dominant_cat = max(set(cats), key=cats.count) if cats else 'Other'
+            enriched.append({
+                'tickers': group_tickers,
+                'titles': [ticker_titles.get(t, t) for t in group_tickers],
+                'avg_correlation': avg_corr,
+                'dominant_category': dominant_cat,
+                'count': len(group_tickers)
+            })
+        enriched.sort(key=lambda c: c['count'], reverse=True)
+        return enriched

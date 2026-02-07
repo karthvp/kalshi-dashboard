@@ -139,6 +139,150 @@ class PaperTrader:
         except Exception as e:
             logger.error(f"[PaperTrader] Error closing position: {e}")
 
+    def place_trade(self, ticker: str, direction: str, quantity: float = None) -> dict:
+        """
+        Manually place a paper trade.
+
+        Args:
+            ticker: Market ticker
+            direction: 'yes' or 'no'
+            quantity: Dollar amount to invest (defaults to position_size)
+
+        Returns:
+            Trade result dict
+        """
+        if not is_configured():
+            return {'success': False, 'error': 'Database not configured'}
+
+        qty = quantity or self.position_size
+        direction = direction.lower()
+
+        if direction not in ('yes', 'no'):
+            return {'success': False, 'error': 'Direction must be yes or no'}
+
+        with self.lock:
+            try:
+                with get_cursor(dict_cursor=True) as cur:
+                    if cur is None:
+                        return {'success': False, 'error': 'Database unavailable'}
+
+                    # Check available cash
+                    cur.execute("SELECT cash FROM paper_portfolio ORDER BY id LIMIT 1")
+                    row = cur.fetchone()
+                    cash = float(row['cash']) if row else self.initial_cash
+
+                    if cash < qty:
+                        return {'success': False, 'error': f'Insufficient funds: ${cash:.2f} available, ${qty:.2f} needed'}
+
+                    # Get current market price
+                    cur.execute("""
+                        SELECT yes_price FROM price_history
+                        WHERE ticker = %s AND yes_price IS NOT NULL
+                        ORDER BY time DESC LIMIT 1
+                    """, (ticker,))
+                    price_row = cur.fetchone()
+                    price = float(price_row['yes_price']) if price_row else 0.5
+
+                    # For 'no' direction, entry price is 1 - yes_price
+                    entry_price = price if direction == 'yes' else (1.0 - price)
+
+                    # Open position
+                    cur.execute("""
+                        INSERT INTO paper_trades (ticker, strategy_id, direction, entry_price, entry_time, quantity, status)
+                        VALUES (%s, %s, %s, %s, NOW(), %s, 'open')
+                        RETURNING id
+                    """, (ticker, 'manual', direction, entry_price, qty))
+                    trade_id = cur.fetchone()['id']
+
+                    # Deduct cash
+                    cur.execute("""
+                        UPDATE paper_portfolio SET cash = cash - %s, updated_at = NOW()
+                    """, (qty,))
+
+                    logger.info(f"[PaperTrader] Manual trade: {direction} {ticker} @ {entry_price} (${qty})")
+                    return {
+                        'success': True,
+                        'trade_id': trade_id,
+                        'ticker': ticker,
+                        'direction': direction,
+                        'entry_price': round(entry_price, 4),
+                        'quantity': qty
+                    }
+            except Exception as e:
+                logger.error(f"[PaperTrader] Error placing manual trade: {e}")
+                return {'success': False, 'error': str(e)}
+
+    def close_trade(self, trade_id: int) -> dict:
+        """
+        Manually close a paper trade by ID.
+
+        Args:
+            trade_id: ID of the trade to close
+
+        Returns:
+            Close result dict
+        """
+        if not is_configured():
+            return {'success': False, 'error': 'Database not configured'}
+
+        with self.lock:
+            try:
+                with get_cursor(dict_cursor=True) as cur:
+                    if cur is None:
+                        return {'success': False, 'error': 'Database unavailable'}
+
+                    # Find open trade
+                    cur.execute("""
+                        SELECT id, ticker, direction, entry_price, quantity FROM paper_trades
+                        WHERE id = %s AND status = 'open'
+                    """, (trade_id,))
+                    trade = cur.fetchone()
+                    if not trade:
+                        return {'success': False, 'error': 'Trade not found or already closed'}
+
+                    ticker = trade['ticker']
+                    entry_price = float(trade['entry_price'])
+                    quantity = float(trade['quantity'])
+                    direction = trade['direction']
+
+                    # Get current price
+                    cur.execute("""
+                        SELECT yes_price FROM price_history
+                        WHERE ticker = %s AND yes_price IS NOT NULL
+                        ORDER BY time DESC LIMIT 1
+                    """, (ticker,))
+                    price_row = cur.fetchone()
+                    if not price_row:
+                        return {'success': False, 'error': 'No current price available'}
+
+                    yes_price = float(price_row['yes_price'])
+                    exit_price = yes_price if direction == 'yes' else (1.0 - yes_price)
+
+                    # P&L: (exit - entry) * 100
+                    pnl = round((exit_price - entry_price) * 100, 2)
+
+                    cur.execute("""
+                        UPDATE paper_trades
+                        SET exit_price = %s, exit_time = NOW(), pnl = %s, status = 'closed', exit_reason = 'manual_close'
+                        WHERE id = %s
+                    """, (exit_price, pnl, trade_id))
+
+                    # Return cash + P&L
+                    cur.execute("""
+                        UPDATE paper_portfolio SET cash = cash + %s + %s, updated_at = NOW()
+                    """, (quantity, pnl))
+
+                    logger.info(f"[PaperTrader] Closed trade {trade_id}: {ticker} @ {exit_price}, P&L: ${pnl}")
+                    return {
+                        'success': True,
+                        'trade_id': trade_id,
+                        'exit_price': round(exit_price, 4),
+                        'pnl': pnl
+                    }
+            except Exception as e:
+                logger.error(f"[PaperTrader] Error closing trade: {e}")
+                return {'success': False, 'error': str(e)}
+
     def update_portfolio(self):
         """Mark open positions to market and update total_value."""
         if not is_configured():

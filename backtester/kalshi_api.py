@@ -225,6 +225,21 @@ class KalshiClient:
 
         return self._request('GET', '/markets', params=params)
 
+    def get_all_markets(self, status: str = 'open', max_pages: int = 10) -> List[Dict]:
+        """Fetch all markets using cursor-based pagination."""
+        all_markets = []
+        cursor = None
+        for _ in range(max_pages):
+            result = self.get_markets(status=status, limit=200, cursor=cursor)
+            markets = result.get('markets', [])
+            if not markets:
+                break
+            all_markets.extend(markets)
+            cursor = result.get('cursor')
+            if not cursor:
+                break
+        return all_markets
+
     def get_market(self, ticker: str) -> Dict:
         """Get details for a specific market."""
         return self._request('GET', f'/markets/{ticker}')

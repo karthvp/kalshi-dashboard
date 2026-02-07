@@ -309,41 +309,10 @@ def get_cached_markets():
         seen_tickers = set()
 
         if client:
-            # Query multiple popular series to get diverse, active markets
-            # The default endpoint returns mostly inactive sports parlay markets
-            popular_series = [
-                'KXFED',      # Federal Reserve / interest rates
-                'KXINX',      # S&P 500 index
-                'KXBTC',      # Bitcoin
-                'KXETH',      # Ethereum
-                'KXGDP',      # GDP / Economics
-                'KXCPI',      # Inflation
-                'KXJOBS',     # Jobs / unemployment
-                'KXPRES',     # Presidential
-                'KXSENATE',   # Senate
-                'KXHOUSE',    # House
-            ]
-
-            for series in popular_series:
-                try:
-                    result = client.get_markets(series_ticker=series, status='open', limit=20)
-                    markets = result.get('markets', [])
-                    for m in markets:
-                        ticker = m.get('ticker', '')
-                        if ticker not in seen_tickers:
-                            transformed = transform_market_data(m)
-                            # Only include markets with actual price data
-                            if transformed.get('yesPrice', 0) > 0:
-                                active_markets.append(transformed)
-                                seen_tickers.add(ticker)
-                except Exception as e:
-                    logger.error(f"[Server] Error fetching series {series}: {e}")
-
-            # Also try the general endpoint for any other active markets
+            # Fetch ALL open markets using cursor-based pagination
             try:
-                result = client.get_markets(status='open', limit=100)
-                markets = result.get('markets', [])
-                for m in markets:
+                all_raw = client.get_all_markets(status='open', max_pages=10)
+                for m in all_raw:
                     ticker = m.get('ticker', '')
                     if ticker not in seen_tickers:
                         transformed = transform_market_data(m)
@@ -351,7 +320,7 @@ def get_cached_markets():
                             active_markets.append(transformed)
                             seen_tickers.add(ticker)
             except Exception as e:
-                logger.error(f"[Server] Error fetching general markets: {e}")
+                logger.error(f"[Server] Error fetching all markets: {e}")
 
             logger.info(f"[Server] Found {len(active_markets)} active markets with prices")
 
@@ -1474,6 +1443,14 @@ def api_consensus_signals(ticker):
 def api_paper_positions():
     """Get open paper trading positions."""
     positions = paper_trader.get_open_positions()
+    # Serialize datetime and decimal objects
+    for p in positions:
+        for key in ('entry_time',):
+            if p.get(key) and hasattr(p[key], 'isoformat'):
+                p[key] = p[key].isoformat()
+        for key in ('entry_price', 'quantity'):
+            if p.get(key) is not None:
+                p[key] = float(p[key])
     return jsonify({'success': True, 'positions': positions, 'count': len(positions)})
 
 
@@ -1500,6 +1477,42 @@ def api_paper_summary():
     """Get paper portfolio summary."""
     summary = paper_trader.get_portfolio_summary()
     return jsonify({'success': True, 'summary': summary})
+
+
+@app.route('/api/paper/trade', methods=['POST'])
+@rate_limit("30 per minute")
+def api_paper_trade():
+    """Place a manual paper trade."""
+    if not request.is_json:
+        return jsonify({'success': False, 'error': 'JSON body required'}), 400
+
+    ticker = request.json.get('ticker')
+    direction = request.json.get('direction')  # 'yes' or 'no'
+    quantity = request.json.get('quantity')
+
+    if not ticker or not direction:
+        return jsonify({'success': False, 'error': 'ticker and direction are required'}), 400
+
+    qty = float(quantity) if quantity else None
+    result = paper_trader.place_trade(ticker, direction, qty)
+    status_code = 200 if result.get('success') else 400
+    return jsonify(result), status_code
+
+
+@app.route('/api/paper/close', methods=['POST'])
+@rate_limit("30 per minute")
+def api_paper_close_trade():
+    """Close a paper trade by ID."""
+    if not request.is_json:
+        return jsonify({'success': False, 'error': 'JSON body required'}), 400
+
+    trade_id = request.json.get('trade_id')
+    if not trade_id:
+        return jsonify({'success': False, 'error': 'trade_id is required'}), 400
+
+    result = paper_trader.close_trade(int(trade_id))
+    status_code = 200 if result.get('success') else 400
+    return jsonify(result), status_code
 
 
 @app.route('/api/paper/reset', methods=['POST'])
@@ -1573,6 +1586,71 @@ def api_correlation_divergences():
     threshold = float(request.args.get('threshold', 0.7))
     divergences = correlation_analyzer.find_divergences(threshold)
     return jsonify({'success': True, 'divergences': divergences})
+
+
+# ============================================
+# Kalshi Demo API Routes
+# ============================================
+
+# In-memory demo credentials store (per user)
+_demo_credentials = {}
+
+@app.route('/api/demo/test', methods=['POST'])
+@rate_limit("10 per minute")
+def api_demo_test():
+    """Test connection to Kalshi Demo API."""
+    if not request.is_json:
+        return jsonify({'success': False, 'error': 'JSON body required'}), 400
+
+    email = request.json.get('email')
+    password = request.json.get('password')
+
+    if not email or not password:
+        return jsonify({'success': False, 'error': 'Email and password required'}), 400
+
+    try:
+        import urllib.request
+        import json as json_mod
+
+        # Try to login to Kalshi demo API
+        login_data = json_mod.dumps({'email': email, 'password': password}).encode('utf-8')
+        req = urllib.request.Request(
+            'https://demo-api.kalshi.co/trade-api/v2/login',
+            data=login_data,
+            headers={'Content-Type': 'application/json'},
+            method='POST'
+        )
+        resp = urllib.request.urlopen(req, timeout=10)
+        result = json_mod.loads(resp.read().decode('utf-8'))
+
+        if result.get('token'):
+            return jsonify({'success': True, 'message': 'Connected successfully'})
+        else:
+            return jsonify({'success': False, 'error': 'Login failed - no token received'})
+    except Exception as e:
+        error_msg = str(e)
+        if '401' in error_msg or '403' in error_msg:
+            return jsonify({'success': False, 'error': 'Invalid credentials'})
+        return jsonify({'success': False, 'error': f'Connection failed: {error_msg}'})
+
+
+@app.route('/api/demo/credentials', methods=['PUT'])
+@rate_limit("10 per minute")
+def api_demo_save_credentials():
+    """Save Kalshi Demo API credentials (per user, in memory)."""
+    if not request.is_json:
+        return jsonify({'success': False, 'error': 'JSON body required'}), 400
+
+    user = get_auth_user()
+    email = request.json.get('email')
+    password = request.json.get('password')
+
+    if not email or not password:
+        return jsonify({'success': False, 'error': 'Email and password required'}), 400
+
+    _demo_credentials[user] = {'email': email, 'password': password}
+    logger.info(f"[Demo] Saved demo credentials for user {user}")
+    return jsonify({'success': True})
 
 
 # ============================================

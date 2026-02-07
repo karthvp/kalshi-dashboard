@@ -44,6 +44,9 @@
   <!-- Lightweight Charts -->
   <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
 
+  <!-- Chart.js for bar charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
   <!-- Auth Check -->
   <script src="js/auth.js"></script>
 </head>
@@ -70,6 +73,7 @@
         <a href="strategies.html" class="nav-link">Strategies</a>
         <a href="outcomes.html" class="nav-link">Outcomes</a>
         <a href="live.html" class="nav-link">Live</a>
+        <a href="paper.html" class="nav-link">Paper</a>
       </div>
 
       <div class="nav-actions">
@@ -122,6 +126,7 @@
         <a href="strategies.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Strategies</a>
         <a href="outcomes.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Outcomes</a>
         <a href="live.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Live</a>
+        <a href="paper.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Paper</a>
       </div>
     </div>
   </div>
@@ -212,11 +217,17 @@
       </div>
     </section>
 
-    <!-- Strategy Performance Grid -->
+    <!-- Strategy Performance Chart + Grid -->
     <section class="container mt-8">
       <div class="flex justify-between items-center mb-6">
         <h2 class="text-2xl font-bold">Strategy Performance</h2>
         <a href="strategies.html" class="btn btn-ghost btn-sm">View Details</a>
+      </div>
+      <!-- Performance Bar Chart -->
+      <div class="card mb-6" x-show="strategies.length > 0">
+        <div class="card-body" style="height: 280px; position: relative;">
+          <canvas id="strategy-perf-chart"></canvas>
+        </div>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         <template x-for="(strategy, index) in strategies" :key="strategy.id">

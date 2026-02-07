@@ -127,7 +127,40 @@ document.addEventListener('alpine:init', () => {
 
       this.$nextTick(() => {
         this.animateCounters();
+        this.initStrategyChart();
         this.loaded = true;
+      });
+    },
+
+    initStrategyChart() {
+      const canvas = document.getElementById('strategy-perf-chart');
+      if (!canvas || !this.strategies.length || typeof Chart === 'undefined') return;
+      const labels = this.strategies.map(s => s.name || s.id);
+      const pnlData = this.strategies.map(s => s.totalPnL || 0);
+      const colors = pnlData.map(v => v >= 0 ? 'rgba(16, 185, 129, 0.7)' : 'rgba(244, 63, 94, 0.7)');
+      const borderColors = pnlData.map(v => v >= 0 ? '#10b981' : '#f43f5e');
+      new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Total P&L ($)',
+            data: pnlData,
+            backgroundColor: colors,
+            borderColor: borderColors,
+            borderWidth: 1,
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#9ca3af', font: { size: 10 } }, grid: { display: false } },
+            y: { ticks: { color: '#9ca3af', callback: v => '$' + v }, grid: { color: 'rgba(16,185,129,0.1)' } }
+          }
+        }
       });
     },
 
@@ -1304,7 +1337,7 @@ document.addEventListener('alpine:init', () => {
       this.error = null;
 
       try {
-        const res = await fetch(`/api/explore/categories?metric=${this.metric}`);
+        const res = await fetch(`/api/explore/categories?metric=${this.metric}&timeframe=${this.timeframe}`);
         const data = await res.json();
 
         if (data.success) {
@@ -1327,11 +1360,12 @@ document.addEventListener('alpine:init', () => {
         this.error = 'Failed to connect to server. Make sure the Flask API is running.';
         console.error('[Explore] Error loading data:', e);
 
-        // Fallback to static data if available
-        if (window.MARKET_CATEGORIES_DATA) {
+        // Fallback to static data if available (explore-data.js or data.js)
+        const fallback = window.MARKET_CATEGORIES_DATA || (window.EXPLORE_DATA && window.EXPLORE_DATA.categories);
+        if (fallback) {
           console.log('[Explore] Using fallback static data');
-          this.rootData = window.MARKET_CATEGORIES_DATA;
-          this.currentView = window.MARKET_CATEGORIES_DATA;
+          this.rootData = fallback;
+          this.currentView = fallback;
           this.breadcrumbs = [{ name: 'All Markets', value: this.calculateTotal(this.currentView) }];
           this.error = null;
           this.isDemo = true;
@@ -1452,9 +1486,10 @@ document.addEventListener('alpine:init', () => {
       await this.loadData();
     },
 
-    setTimeframe(timeframe) {
+    async setTimeframe(timeframe) {
       this.timeframe = timeframe;
-      // Update timeline highlight
+      // Refetch data with new timeframe
+      await this.loadData();
     },
 
     formatValue(value) {
@@ -1554,11 +1589,13 @@ document.addEventListener('alpine:init', () => {
   // Correlations Page Component (Enhancement #4)
   Alpine.data('correlations', () => ({
     tickers: [],
+    tickerLabels: {},
     matrix: [],
     pairs: [],
     clusters: [],
     divergences: [],
     loading: true,
+    selectedPair: null,
 
     async init() {
       console.log('[Correlations] Initializing...');
@@ -1575,6 +1612,7 @@ document.addEventListener('alpine:init', () => {
 
         if (corrRes && corrRes.success) {
           this.tickers = corrRes.correlations.tickers || [];
+          this.tickerLabels = corrRes.correlations.ticker_labels || {};
           this.matrix = corrRes.correlations.matrix || [];
           this.pairs = corrRes.correlations.pairs || [];
           this.clusters = corrRes.clusters || [];
@@ -1591,6 +1629,10 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
+    highlightPair(pair) {
+      this.selectedPair = pair;
+    },
+
     renderHeatmap() {
       const container = document.getElementById('heatmap-container');
       if (!container || !this.tickers.length || typeof d3 === 'undefined') return;
@@ -1598,7 +1640,7 @@ document.addEventListener('alpine:init', () => {
       container.innerHTML = '';
       const n = this.tickers.length;
       const cellSize = Math.min(30, Math.floor(600 / n));
-      const labelWidth = 100;
+      const labelWidth = 120;
       const width = labelWidth + n * cellSize;
       const height = labelWidth + n * cellSize;
 
@@ -1611,24 +1653,44 @@ document.addEventListener('alpine:init', () => {
         .domain([-1, 0, 1])
         .range(['#ef4444', '#1e293b', '#10b981']);
 
-      // Cells
+      const self = this;
+
+      // Cells — clickable
       for (let i = 0; i < n; i++) {
         for (let j = 0; j < n; j++) {
+          const corr = this.matrix[i][j];
+          const labelA = this.tickerLabels[this.tickers[i]] || this.tickers[i];
+          const labelB = this.tickerLabels[this.tickers[j]] || this.tickers[j];
           svg.append('rect')
             .attr('class', 'heatmap-cell')
             .attr('x', labelWidth + j * cellSize)
             .attr('y', labelWidth + i * cellSize)
             .attr('width', cellSize - 1)
             .attr('height', cellSize - 1)
-            .attr('fill', colorScale(this.matrix[i][j]))
+            .attr('fill', colorScale(corr))
             .attr('rx', 2)
+            .style('cursor', 'pointer')
+            .on('click', function() {
+              // Find the matching pair and scroll to table
+              const pair = self.pairs.find(p =>
+                (p.ticker_a === self.tickers[i] && p.ticker_b === self.tickers[j]) ||
+                (p.ticker_a === self.tickers[j] && p.ticker_b === self.tickers[i])
+              );
+              if (pair) {
+                self.selectedPair = pair;
+                document.querySelector('[data-pair-table]')?.scrollIntoView({ behavior: 'smooth' });
+              }
+            })
             .append('title')
-            .text(`${this.tickers[i]} / ${this.tickers[j]}: ${this.matrix[i][j].toFixed(3)}`);
+            .text(`${labelA} / ${labelB}: ${corr.toFixed(3)}`);
         }
       }
 
-      // Labels
-      const shortLabel = (t) => t.length > 12 ? t.substring(0, 12) + '..' : t;
+      // Labels — show market titles when available
+      const shortLabel = (t) => {
+        const label = this.tickerLabels[t] || t;
+        return label.length > 16 ? label.substring(0, 16) + '..' : label;
+      };
       for (let i = 0; i < n; i++) {
         svg.append('text')
           .attr('class', 'heatmap-label')
@@ -1649,6 +1711,224 @@ document.addEventListener('alpine:init', () => {
   }));
 
   // Settings Page Component (Enhancement #8)
+  // Paper Trading Page Component
+  Alpine.data('paperTrading', () => ({
+    summary: {},
+    positions: [],
+    trades: [],
+    markets: [],
+    marketSearch: '',
+    marketResults: [],
+    showMarketDropdown: false,
+    selectedTicker: '',
+    tradeDirection: 'yes',
+    tradeQuantity: 100,
+    placingTrade: false,
+    closingTradeId: null,
+    tradeMessage: '',
+    tradeSuccess: false,
+    equityChart: null,
+    loading: true,
+
+    async init() {
+      console.log('[PaperTrading] Initializing...');
+      await this.loadData();
+      await this.loadMarkets();
+
+      // Check for ticker in URL params (from live/markets page links)
+      const params = new URLSearchParams(window.location.search);
+      const ticker = params.get('ticker');
+      if (ticker) {
+        this.selectedTicker = ticker;
+        const market = this.markets.find(m => (m.ticker || m.id) === ticker);
+        if (market) {
+          this.marketSearch = market.title || ticker;
+        } else {
+          this.marketSearch = ticker;
+        }
+      }
+    },
+
+    async loadData() {
+      this.loading = true;
+      try {
+        const [summaryRes, posRes, tradesRes] = await Promise.all([
+          fetch('/api/paper/summary').then(r => r.json()).catch(() => null),
+          fetch('/api/paper/positions').then(r => r.json()).catch(() => null),
+          fetch('/api/paper/trades?limit=100').then(r => r.json()).catch(() => null)
+        ]);
+
+        if (summaryRes && summaryRes.success) {
+          this.summary = summaryRes.summary;
+          this.$nextTick(() => this.initEquityChart());
+        }
+        if (posRes && posRes.success) {
+          this.positions = posRes.positions || [];
+        }
+        if (tradesRes && tradesRes.success) {
+          this.trades = tradesRes.trades || [];
+        }
+      } catch (e) {
+        console.error('[PaperTrading] Error loading data:', e);
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async loadMarkets() {
+      try {
+        const res = await fetch('/api/markets');
+        const data = await res.json();
+        if (data.success) {
+          this.markets = data.markets || [];
+        }
+      } catch (e) {
+        console.error('[PaperTrading] Error loading markets:', e);
+      }
+    },
+
+    searchMarkets() {
+      const q = this.marketSearch.toLowerCase().trim();
+      if (!q) {
+        this.marketResults = this.markets.slice(0, 10);
+        return;
+      }
+      this.marketResults = this.markets
+        .filter(m => (m.title && m.title.toLowerCase().includes(q)) || (m.ticker && m.ticker.toLowerCase().includes(q)))
+        .slice(0, 10);
+    },
+
+    selectMarket(m) {
+      this.selectedTicker = m.ticker || m.id;
+      this.marketSearch = m.title || m.ticker;
+      this.showMarketDropdown = false;
+    },
+
+    async placeTrade() {
+      if (!this.selectedTicker) return;
+      this.placingTrade = true;
+      this.tradeMessage = '';
+      try {
+        const res = await fetch('/api/paper/trade', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ticker: this.selectedTicker,
+            direction: this.tradeDirection,
+            quantity: parseFloat(this.tradeQuantity)
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          this.tradeSuccess = true;
+          this.tradeMessage = `Placed ${this.tradeDirection.toUpperCase()} trade on ${this.selectedTicker} for $${this.tradeQuantity}`;
+          this.selectedTicker = '';
+          this.marketSearch = '';
+          await this.loadData();
+        } else {
+          this.tradeSuccess = false;
+          this.tradeMessage = data.error || 'Failed to place trade';
+        }
+      } catch (e) {
+        this.tradeSuccess = false;
+        this.tradeMessage = 'Error placing trade: ' + e.message;
+      } finally {
+        this.placingTrade = false;
+        setTimeout(() => this.tradeMessage = '', 5000);
+      }
+    },
+
+    async closeTrade(tradeId) {
+      this.closingTradeId = tradeId;
+      try {
+        const res = await fetch('/api/paper/close', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ trade_id: tradeId })
+        });
+        const data = await res.json();
+        if (data.success) {
+          this.tradeSuccess = true;
+          this.tradeMessage = `Closed trade #${tradeId}, P&L: $${data.pnl}`;
+          await this.loadData();
+        } else {
+          this.tradeSuccess = false;
+          this.tradeMessage = data.error || 'Failed to close trade';
+        }
+      } catch (e) {
+        this.tradeSuccess = false;
+        this.tradeMessage = 'Error closing trade';
+      } finally {
+        this.closingTradeId = null;
+        setTimeout(() => this.tradeMessage = '', 5000);
+      }
+    },
+
+    async resetPortfolio() {
+      if (!confirm('Reset paper portfolio? This will delete ALL paper trades and positions.')) return;
+      try {
+        await fetch('/api/paper/reset', { method: 'POST' });
+        this.tradeSuccess = true;
+        this.tradeMessage = 'Portfolio reset to $10,000';
+        await this.loadData();
+        setTimeout(() => this.tradeMessage = '', 3000);
+      } catch (e) {
+        this.tradeSuccess = false;
+        this.tradeMessage = 'Error resetting portfolio';
+        setTimeout(() => this.tradeMessage = '', 3000);
+      }
+    },
+
+    initEquityChart() {
+      const canvas = document.getElementById('equity-chart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      const curve = this.summary.equity_curve || [];
+      if (curve.length < 2) return;
+
+      if (this.equityChart) {
+        this.equityChart.destroy();
+      }
+
+      const labels = curve.map(p => new Date(p.time).toLocaleDateString());
+      const values = curve.map(p => p.value);
+      const initialVal = this.summary.initial_cash || 10000;
+
+      this.equityChart = new Chart(canvas, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Portfolio Value',
+            data: values,
+            borderColor: values[values.length - 1] >= initialVal ? '#10b981' : '#f43f5e',
+            backgroundColor: values[values.length - 1] >= initialVal ? 'rgba(16,185,129,0.1)' : 'rgba(244,63,94,0.1)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 2,
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            x: {
+              ticks: { color: '#9ca3af', maxTicksLimit: 8, font: { size: 10 } },
+              grid: { display: false }
+            },
+            y: {
+              ticks: { color: '#9ca3af', callback: v => '$' + v.toLocaleString() },
+              grid: { color: 'rgba(16,185,129,0.1)' }
+            }
+          }
+        }
+      });
+    }
+  }));
+
   Alpine.data('settings', () => ({
     preferences: {
       min_confidence: 0.7,
@@ -1676,6 +1956,11 @@ document.addEventListener('alpine:init', () => {
     newWatchlistTicker: '',
     retentionDays: 90,
     saveMessage: '',
+    demoEmail: '',
+    demoPassword: '',
+    testingDemo: false,
+    demoStatus: '',
+    demoSuccess: false,
 
     async init() {
       console.log('[Settings] Initializing...');
@@ -1813,6 +2098,47 @@ document.addEventListener('alpine:init', () => {
         setTimeout(() => this.saveMessage = '', 3000);
       } catch (e) {
         this.saveMessage = 'Error resetting portfolio';
+        setTimeout(() => this.saveMessage = '', 3000);
+      }
+    },
+
+    async testDemoConnection() {
+      this.testingDemo = true;
+      this.demoStatus = '';
+      try {
+        const res = await fetch('/api/demo/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: this.demoEmail, password: this.demoPassword })
+        });
+        const data = await res.json();
+        this.demoSuccess = data.success;
+        this.demoStatus = data.success ? 'Connected to Kalshi Demo API successfully!' : (data.error || 'Connection failed');
+      } catch (e) {
+        this.demoSuccess = false;
+        this.demoStatus = 'Error testing connection';
+      } finally {
+        this.testingDemo = false;
+        setTimeout(() => this.demoStatus = '', 5000);
+      }
+    },
+
+    async saveDemoCredentials() {
+      try {
+        const token = getAuthToken();
+        const res = await fetch('/api/demo/credentials', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + token
+          },
+          body: JSON.stringify({ email: this.demoEmail, password: this.demoPassword })
+        });
+        const data = await res.json();
+        this.saveMessage = data.success ? 'Demo credentials saved' : 'Failed to save credentials';
+        setTimeout(() => this.saveMessage = '', 3000);
+      } catch (e) {
+        this.saveMessage = 'Error saving credentials';
         setTimeout(() => this.saveMessage = '', 3000);
       }
     }

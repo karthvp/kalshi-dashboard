@@ -67,6 +67,7 @@
         <a href="strategies.html" class="nav-link">Strategies</a>
         <a href="outcomes.html" class="nav-link">Outcomes</a>
         <a href="live.html" class="nav-link">Live</a>
+        <a href="paper.html" class="nav-link">Paper</a>
       </div>
 
       <div class="nav-actions">
@@ -119,6 +120,7 @@
         <a href="strategies.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Strategies</a>
         <a href="outcomes.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Outcomes</a>
         <a href="live.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Live</a>
+        <a href="paper.html" class="mobile-nav-link" @click="$store.app.closeMobileMenu()">Paper</a>
       </div>
     </div>
   </div>
@@ -201,6 +203,7 @@
               </th>
               <th class="text-center">Expires</th>
               <th>Strategies</th>
+              <th class="text-center">Trade</th>
             </tr>
           </thead>
           <tbody>
@@ -253,6 +256,15 @@
                           class="badge badge-primary text-xs"
                           x-text="'+' + (market.matchingStrategies.length - 2)"></span>
                   </div>
+                </td>
+                <td class="text-center">
+                  <a :href="'paper.html?ticker=' + encodeURIComponent(market.ticker || market.id)"
+                     class="btn btn-sm btn-secondary" title="Paper Trade">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <line x1="12" y1="5" x2="12" y2="19"/>
+                      <line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                  </a>
                 </td>
               </tr>
             </template>
